@@ -1,0 +1,6 @@
+{
+  "name": "Shivay AI Video Studio",
+  "description": "An advanced AI-powered video creation, storyboard design, scriptwriting, and image-to-video studio powered by Gemini 3.5 Flash Lite.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

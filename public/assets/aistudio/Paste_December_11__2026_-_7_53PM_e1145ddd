@@ -1,0 +1,992 @@
+```html
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SHIVAY AI VIDEO STUDIO — Turn Your Images Into Motion</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            navy: '#060B19',
+            card: '#0C1428',
+            surface: '#070D1D'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    body {
+      background-color: #060B19;
+      color: #F1F5F9;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen bg-[#060B19] text-slate-100 pb-20">
+  <div id="app"></div>
+
+  <script>
+    (function () {
+      // ======================================================================
+      // 1. BILINGUAL DICTIONARY (ENGLISH & HINDI)
+      // ======================================================================
+      const TRANSLATIONS = {
+        en: {
+          brandName: 'SHIVAY AI VIDEO STUDIO',
+          tagline: 'Turn Your Images Into Motion',
+          navStudio: 'Studio',
+          navVideos: 'My Videos',
+          navAdmin: 'Admin Panel',
+          navDocs: 'Backend & SQL Docs',
+          authTitle: 'Sign in to Shivay AI Studio',
+          authSubtitle: 'Free Zero-Cost Image-to-Video Creation Powered by Wan 2.2',
+          emailLabel: 'Email Address',
+          passwordLabel: 'Password',
+          loginBtn: 'Sign In',
+          signupBtn: 'Create Free Account',
+          demoUserBtn: 'Continue as Free User (5 Credits)',
+          demoAdminBtn: 'Continue as Admin',
+          creditsRemaining: 'Free Credits',
+          uploadTitle: 'Upload Reference Image',
+          uploadHint: 'JPG, PNG, or WEBP (Max 10MB)',
+          removeImage: 'Remove',
+          promptLabel: 'AI Motion Prompt (English or Hindi)',
+          promptPlaceholder: 'Describe camera motion and scene animation... e.g., Slow cinematic drone push-in, wind blowing through hair, golden sunset lighting',
+          negativePromptLabel: 'Negative Prompt (Optional - Things to avoid)',
+          negativePromptPlaceholder: 'blurry, low quality, distorted face, watermark, static image',
+          aspectRatioLabel: 'Aspect Ratio',
+          durationLabel: 'Video Duration (Wan 2.2 Capability)',
+          generateBtn: 'Generate Video',
+          generatingBtn: 'Processing Job...',
+          testApiBtn: 'Test API Connection',
+          testingApiBtn: 'Testing Connection...',
+          providerNotConfigured: 'AI ENGINE CONNECTION',
+          providerNotConfiguredDesc: 'Select or paste a live Hugging Face Wan 2.2 Gradio Space URL and test connection. Deploy on Vercel to bypass browser CORS.',
+          jobQueueStatus: 'Generation Queue & Status',
+          statusQueued: 'Queued',
+          statusProcessing: 'Processing on GPU',
+          statusCompleted: 'Completed',
+          statusFailed: 'Failed / Engine Offline',
+          myVideosTitle: 'My Generated Videos',
+          noVideos: 'No videos generated yet. Upload an image in the Studio to begin.',
+          downloadMp4: 'Download MP4',
+          deleteAsset: 'Delete',
+          adminDashboard: 'Admin Control Center',
+          totalUsers: 'Total Users',
+          totalGenerations: 'Total Jobs',
+          successJobs: 'Successful',
+          failedJobs: 'Failed',
+          manageUsers: 'User & Free Credit Management',
+          allGenerations: 'Global Generation History',
+          addCredits: '+5 Credits',
+          deductCredits: '-1 Credit',
+          logout: 'Logout',
+          fileValidationErr: 'Invalid file. Only JPG, PNG, or WEBP under 10MB are allowed.',
+          insufficientCredits: 'You have 0 free credits remaining. Contact Admin for a free top-up.',
+          promptRequired: 'Please upload a valid image and enter a motion prompt.',
+          copyCode: 'Copy Code',
+          copied: 'Copied!'
+        },
+        hi: {
+          brandName: 'शिवाय AI वीडियो स्टूडियो',
+          tagline: 'अपनी तस्वीरों को जीवंत वीडियो में बदलें',
+          navStudio: 'स्टूडियो',
+          navVideos: 'मेरे वीडियो',
+          navAdmin: 'एडमिन पैनल',
+          navDocs: 'बैकएंड और SQL कोड',
+          authTitle: 'शिवाय AI स्टूडियो में लॉगिन करें',
+          authSubtitle: 'Wan 2.2 द्वारा संचालित मुफ़्त इमेज-टू-वीडियो क्रिएशन',
+          emailLabel: 'ईमेल पता',
+          passwordLabel: 'पासवर्ड',
+          loginBtn: 'लॉगिन करें',
+          signupBtn: 'मुफ़्त अकाउंट बनाएं',
+          demoUserBtn: 'फ्री यूज़र के रूप में प्रवेश करें (5 क्रेडिट्स)',
+          demoAdminBtn: 'एडमिन के रूप में प्रवेश करें',
+          creditsRemaining: 'मुफ़्त क्रेडिट्स',
+          uploadTitle: 'रेफरेंस इमेज अपलोड करें',
+          uploadHint: 'JPG, PNG, या WEBP (अधिकतम 10MB)',
+          removeImage: 'हटाएं',
+          promptLabel: 'AI मोशन प्रॉम्प्ट (हिंदी या अंग्रेजी में लिखें)',
+          promptPlaceholder: 'वीडियो में कैमरे की गति और दृश्य का वर्णन करें... जैसे: धीमा सिनेमैटिक कैमरा ज़ूम, हवा में लहराते बाल, सुनहरी शाम की रोशनी',
+          negativePromptLabel: 'नेगेटिव प्रॉम्प्ट (वैकल्पिक - जो नहीं चाहिए)',
+          negativePromptPlaceholder: 'धुंधला, खराब क्वालिटी, विकृत चेहरा, वॉटरमार्क, स्थिर फोटो',
+          aspectRatioLabel: 'आस्पेक्ट रेशियो (आकार)',
+          durationLabel: 'वीडियो की अवधि (Wan 2.2 मॉडल)',
+          generateBtn: 'वीडियो जनरेट करें',
+          generatingBtn: 'वीडियो बन रहा है...',
+          testApiBtn: 'API कनेक्शन जांचें',
+          testingApiBtn: 'जाँच हो रही है...',
+          providerNotConfigured: 'AI इंजन कनेक्शन',
+          providerNotConfiguredDesc: 'लाइव Hugging Face Wan 2.2 Gradio Space URL चुनें और कनेक्शन जांचें। ब्राउज़र CORS ब्लॉक से बचने के लिए Vercel पर डिप्लॉय करें।',
+          jobQueueStatus: 'जॉब क्यू और स्टेटस',
+          statusQueued: 'कतार में',
+          statusProcessing: 'GPU पर बन रहा है',
+          statusCompleted: 'तैयार है',
+          statusFailed: 'विफल / ऑफ़लाइन',
+          myVideosTitle: 'मेरे जनरेट किए गए वीडियो',
+          noVideos: 'अभी तक कोई वीडियो नहीं बना है। स्टूडियो में इमेज अपलोड करके शुरू करें।',
+          downloadMp4: 'MP4 डाउनलोड करें',
+          deleteAsset: 'हटाएं',
+          adminDashboard: 'एडमिन कंट्रोल सेंटर',
+          totalUsers: 'कुल यूज़र्स',
+          totalGenerations: 'कुल जॉब्स',
+          successJobs: 'सफल वीडियो',
+          failedJobs: 'विफल जॉब्स',
+          manageUsers: 'यूज़र्स और क्रेडिट्स मैनेज करें',
+          allGenerations: 'सभी जनरेशन जॉब्स',
+          addCredits: '+5 क्रेडिट्स',
+          deductCredits: '-1 क्रेडिट',
+          logout: 'लॉगआउट',
+          fileValidationErr: 'अमान्य फ़ाइल। केवल 10MB से कम की JPG, PNG या WEBP इमेज अपलोड करें।',
+          insufficientCredits: 'क्रेडिट समाप्त हो गए हैं। एडमिन से संपर्क करें।',
+          promptRequired: 'कृपया पहले इमेज अपलोड करें और मोशन प्रॉम्प्ट लिखें।',
+          copyCode: 'कोड कॉपी करें',
+          copied: 'कॉपी हो गया!'
+        }
+      };
+
+      // ======================================================================
+      // 2. DEPLOYABLE BACKEND, SQL, ENV & GUIDE TEMPLATES
+      // ======================================================================
+      const DOC_BLOCKS = [
+        {
+          key: 'sql',
+          title: '1. Supabase PostgreSQL Schema & RLS (supabase/schema.sql)',
+          code: `CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+
+CREATE TABLE public.profiles (
+  id UUID REFERENCES auth.users(id) ON DELETE CASCADE PRIMARY KEY,
+  email TEXT UNIQUE NOT NULL,
+  full_name TEXT,
+  role TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin')),
+  free_credits INTEGER NOT NULL DEFAULT 5 CHECK (free_credits >= 0),
+  preferred_language TEXT NOT NULL DEFAULT 'en' CHECK (preferred_language IN ('en', 'hi')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE public.generations (
+  id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+  user_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE NOT NULL,
+  source_image_path TEXT NOT NULL,
+  source_image_url TEXT,
+  prompt TEXT NOT NULL,
+  negative_prompt TEXT DEFAULT 'blurry, low quality, distorted, watermark, static',
+  aspect_ratio TEXT NOT NULL CHECK (aspect_ratio IN ('9:16', '16:9', '1:1')),
+  duration_seconds INTEGER NOT NULL CHECK (duration_seconds IN (3, 5, 10)),
+  status TEXT NOT NULL DEFAULT 'queued' CHECK (status IN ('queued', 'processing', 'completed', 'failed')),
+  output_video_path TEXT,
+  output_video_url TEXT,
+  error_code TEXT,
+  error_message TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  completed_at TIMESTAMPTZ
+);
+
+CREATE TABLE public.video_history (
+  id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+  user_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE NOT NULL,
+  generation_id UUID REFERENCES public.generations(id) ON DELETE CASCADE NOT NULL,
+  title TEXT NOT NULL,
+  video_storage_path TEXT NOT NULL,
+  aspect_ratio TEXT NOT NULL,
+  duration_seconds INTEGER NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE public.credit_transactions (
+  id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+  user_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE NOT NULL,
+  delta INTEGER NOT NULL,
+  reason TEXT NOT NULL,
+  admin_id UUID REFERENCES public.profiles(id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.generations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.video_history ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.credit_transactions ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users view own profile" ON public.profiles
+  FOR SELECT USING (auth.uid() = id);
+
+CREATE POLICY "Users view own generations" ON public.generations
+  FOR SELECT USING (auth.uid() = user_id);
+
+CREATE POLICY "Users insert own generations" ON public.generations
+  FOR INSERT WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "Users view own video history" ON public.video_history
+  FOR SELECT USING (auth.uid() = user_id);
+
+CREATE POLICY "Users view own credit logs" ON public.credit_transactions
+  FOR SELECT USING (auth.uid() = user_id);`
+        },
+        {
+          key: 'env',
+          title: '2. Environment Variables Template (.env.example)',
+          code: `NEXT_PUBLIC_SUPABASE_URL="https://your-project-ref.supabase.co"
+NEXT_PUBLIC_SUPABASE_ANON_KEY="your-supabase-anon-public-key"
+SUPABASE_SERVICE_ROLE_KEY="your-supabase-service-role-secret-key"
+WAN22_GRADIO_SPACE_URL="https://zerogpu-aoti-wan2-2-fp8da-aoti-faster.hf.space"
+HF_ACCESS_TOKEN=""
+FREE_SIGNUP_CREDITS=5
+MAX_IMAGE_UPLOAD_MB=10
+GENERATION_TIMEOUT_MS=180000`
+        },
+        {
+          key: 'adapter',
+          title: '3. Wan 2.2 Gradio Adapter & Vercel API (api/generate.js)',
+          code: `import { createClient } from '@supabase/supabase-js';
+
+const supabaseAdmin = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL,
+  process.env.SUPABASE_SERVICE_ROLE_KEY
+);
+
+export default async function handler(req, res) {
+  const spaceUrl = (process.env.WAN22_GRADIO_SPACE_URL || '').replace(/\\/$/, '');
+  if (!spaceUrl) {
+    return res.status(503).json({
+      error: 'AI_ENGINE_NOT_CONFIGURED',
+      message: 'Set WAN22_GRADIO_SPACE_URL in Vercel Environment Variables.'
+    });
+  }
+
+  if (req.method === 'GET') {
+    const infoRes = await fetch(\`\${spaceUrl}/gradio_api/info\`);
+    return res.status(infoRes.ok ? 200 : 503).json({
+      connected: infoRes.ok,
+      spaceUrl
+    });
+  }
+
+  if (req.method !== 'POST') {
+    return res.status(405).json({ error: 'Method Not Allowed' });
+  }
+
+  try {
+    const { imageUrl, prompt, negativePrompt, durationSeconds } = req.body;
+    const imgBlob = await (await fetch(imageUrl)).blob();
+    const formData = new FormData();
+    formData.append('files', imgBlob, 'input.png');
+
+    const uploadRes = await fetch(\`\${spaceUrl}/gradio_api/upload\`, {
+      method: 'POST',
+      body: formData
+    });
+    const [uploadedPath] = await uploadRes.json();
+
+    const callRes = await fetch(\`\${spaceUrl}/gradio_api/call/generate_video\`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        data: [
+          { path: uploadedPath, meta: { _type: 'gradio.FileData' } },
+          prompt,
+          4,
+          negativePrompt || 'blurry, low quality, distorted, watermark',
+          Number(durationSeconds) || 5,
+          1.0,
+          1.0,
+          42,
+          true
+        ]
+      })
+    });
+
+    const { event_id } = await callRes.json();
+    const streamRes = await fetch(\`\${spaceUrl}/gradio_api/call/generate_video/\${event_id}\`);
+    const text = await streamRes.text();
+    const match = text.match(/event: complete\\s+data: (.*)/);
+    if (!match) {
+      return res.status(502).json({ error: 'Wan 2.2 did not return a completed stream.' });
+    }
+
+    const parsed = JSON.parse(match[1]);
+    const videoObj = parsed?.[0]?.video || parsed?.[0];
+    const rawUrl = videoObj?.url || videoObj?.path;
+    const finalUrl = rawUrl?.startsWith('http') ? rawUrl : \`\${spaceUrl}/gradio_api/file=\${rawUrl}\`;
+
+    return res.status(200).json({ status: 'completed', videoUrl: finalUrl });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Generation error' });
+  }
+}`
+        }
+      ];
+
+      // ======================================================================
+      // 3. APPLICATION STATE
+      // ======================================================================
+      const SPACE_PRESETS = [
+        { label: 'Wan 2.2 14B Fast (ZeroGPU)', url: 'https://zerogpu-aoti-wan2-2-fp8da-aoti-faster.hf.space' },
+        { label: 'Wan 2.2 14B Preview', url: 'https://r3gm-wan2-2-fp8da-aoti-preview2.hf.space' }
+      ];
+
+      const state = {
+        lang: 'en',
+        activeTab: 'studio',
+        currentUser: {
+          id: 'usr-101',
+          email: 'creator@shivaystudio.in',
+          name: 'Aarav Sharma',
+          role: 'user',
+          credits: 5
+        },
+        users: [
+          { id: 'usr-101', email: 'creator@shivaystudio.in', name: 'Aarav Sharma', role: 'user', credits: 5 },
+          { id: 'usr-102', email: 'priya.designs@gmail.com', name: 'Priya Verma', role: 'user', credits: 2 },
+          { id: 'adm-001', email: 'admin@shivaystudio.in', name: 'Shivay Admin', role: 'admin', credits: 999 }
+        ],
+        gradioSpaceUrl: SPACE_PRESETS[0].url,
+        isTestingApi: false,
+        apiTestResult: null,
+        selectedImage: null,
+        prompt: '',
+        negativePrompt: 'blurry, low quality, distorted face, watermark, static image',
+        aspectRatio: '9:16',
+        duration: 5,
+        formError: null,
+        isSubmitting: false,
+        liveProgressLabel: '',
+        jobs: [],
+        copiedBlock: null
+      };
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      // ======================================================================
+      // 4. REAL WAN 2.2 CONNECTION & GENERATION ACTIONS
+      // ======================================================================
+      async function testApiConnection() {
+        const t = TRANSLATIONS[state.lang];
+        state.isTestingApi = true;
+        state.apiTestResult = null;
+        render();
+
+        const targetUrl = state.gradioSpaceUrl.trim().replace(/\/$/, '');
+        try {
+          if (targetUrl) {
+            if (!targetUrl.startsWith('https://')) {
+              throw new Error('Space URL must start with https://');
+            }
+
+            let res = await fetch(`${targetUrl}/gradio_api/info`, {
+              signal: AbortSignal.timeout(9000)
+            });
+            if (!res.ok) {
+              res = await fetch(`${targetUrl}/info`, {
+                signal: AbortSignal.timeout(9000)
+              });
+              if (!res.ok) {
+                throw new Error(`Space returned HTTP ${res.status}. Deploy to Vercel to use /api/generate without browser CORS limits.`);
+              }
+            }
+
+            const schema = await res.json();
+            const endpoints = Object.keys(schema?.named_endpoints || {});
+            if (!endpoints.length) {
+              throw new Error('Connected to Gradio Space, but no API endpoints found.');
+            }
+            const endpoint = endpoints.find((ep) => /generate|i2v|image_to_video|predict/i.test(ep)) || endpoints[0];
+            state.apiTestResult = {
+              ok: true,
+              message: state.lang === 'en'
+                ? `Connected! Active Gradio endpoint: ${endpoint}`
+                : `सफल कनेक्शन! सक्रिय एंडपॉइंट: ${endpoint}`
+            };
+          } else {
+            const healthRes = await fetch('/api/generate');
+            const data = await healthRes.json();
+            state.apiTestResult = {
+              ok: Boolean(healthRes.ok && data.connected),
+              message: data.message || (healthRes.ok ? 'Server connected to Wan 2.2' : 'Set WAN22_GRADIO_SPACE_URL on Vercel.')
+            };
+          }
+        } catch (err) {
+          const msg = err?.message || 'Connection failed';
+          const isCors = msg.includes('Failed to fetch') || msg.includes('NetworkError') || msg.includes('404');
+          state.apiTestResult = {
+            ok: false,
+            message: isCors
+              ? (state.lang === 'en'
+                  ? `Browser CORS / Space unreachable (${msg}). Hugging Face Spaces block direct browser requests from preview sandboxes—deploy to Vercel (see Backend & SQL Docs tab) so /api/generate calls Wan 2.2 from the server.`
+                  : `ब्राउज़र CORS ब्लॉक या Space अनुपलब्ध (${msg})। प्रीव्यू से सीधे Hugging Face को कॉल ब्लॉक होती है—इसे Vercel पर डिप्लॉय करें ताकि सर्वर से असली वीडियो बन सके।`)
+              : msg
+          };
+        } finally {
+          state.isTestingApi = false;
+          render();
+        }
+      }
+
+      async function generateVideo() {
+        const t = TRANSLATIONS[state.lang];
+        state.formError = null;
+        if (!state.currentUser) return;
+
+        if (!state.selectedImage || !state.prompt.trim()) {
+          state.formError = t.promptRequired;
+          render();
+          return;
+        }
+
+        if (state.currentUser.credits <= 0) {
+          state.formError = t.insufficientCredits;
+          render();
+          return;
+        }
+
+        state.isSubmitting = true;
+        state.liveProgressLabel = state.lang === 'en' ? 'Initializing job queue...' : 'जॉब कतार शुरू हो रही है...';
+
+        const jobId = `job-${Date.now().toString().slice(-6)}`;
+        const job = {
+          id: jobId,
+          userId: state.currentUser.id,
+          userEmail: state.currentUser.email,
+          imagePreview: state.selectedImage.url,
+          imageName: state.selectedImage.name,
+          prompt: state.prompt.trim(),
+          negativePrompt: state.negativePrompt.trim(),
+          aspectRatio: state.aspectRatio,
+          duration: state.duration,
+          status: 'processing',
+          videoUrl: null,
+          errorReason: null,
+          createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        };
+        state.jobs.unshift(job);
+        render();
+
+        try {
+          const targetUrl = state.gradioSpaceUrl.trim().replace(/\/$/, '');
+          if (targetUrl) {
+            state.liveProgressLabel = state.lang === 'en' ? 'Checking Wan 2.2 Gradio endpoints...' : 'Wan 2.2 एंडपॉइंट की जाँच हो रही है...';
+            render();
+
+            let prefix = '/gradio_api';
+            let infoRes = await fetch(`${targetUrl}/gradio_api/info`, { signal: AbortSignal.timeout(10000) });
+            if (!infoRes.ok) {
+              infoRes = await fetch(`${targetUrl}/info`, { signal: AbortSignal.timeout(10000) });
+              if (!infoRes.ok) {
+                throw new Error(`Gradio Space unreachable (HTTP ${infoRes.status}).`);
+              }
+              prefix = '';
+            }
+
+            const schema = await infoRes.json();
+            const endpoints = Object.keys(schema?.named_endpoints || {});
+            const endpoint = endpoints.find((ep) => /generate|i2v|image_to_video|predict/i.test(ep)) || endpoints[0];
+            if (!endpoint) throw new Error('No Image-to-Video endpoint found on this Space.');
+
+            state.liveProgressLabel = state.lang === 'en' ? 'Uploading image to Space...' : 'इमेज Space पर अपलोड हो रही है...';
+            render();
+
+            const imgBlob = await (await fetch(state.selectedImage.url)).blob();
+            const formData = new FormData();
+            formData.append('files', imgBlob, state.selectedImage.name || 'input.png');
+            const uploadRes = await fetch(`${targetUrl}${prefix}/upload`, { method: 'POST', body: formData });
+            if (!uploadRes.ok) throw new Error(`Gradio upload failed (HTTP ${uploadRes.status}).`);
+            const [uploadedPath] = await uploadRes.json();
+            if (!uploadedPath) throw new Error('Gradio upload returned no path.');
+
+            state.liveProgressLabel = state.lang === 'en' ? `Sending ${state.duration}s job to Wan 2.2 GPU...` : `Wan 2.2 GPU पर ${state.duration}s वीडियो भेजा जा रहा है...`;
+            render();
+
+            const callRes = await fetch(`${targetUrl}${prefix}/call${endpoint}`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                data: [
+                  { path: uploadedPath, meta: { _type: 'gradio.FileData' } },
+                  job.prompt,
+                  4,
+                  job.negativePrompt || 'blurry, low quality, distorted, watermark',
+                  job.duration,
+                  1.0,
+                  1.0,
+                  42,
+                  true
+                ]
+              })
+            });
+            if (!callRes.ok) {
+              throw new Error(callRes.status === 429 ? 'Free ZeroGPU rate limit hit. Please wait and retry.' : `Gradio call failed (HTTP ${callRes.status}).`);
+            }
+
+            const { event_id } = await callRes.json();
+            if (!event_id) throw new Error('No event_id returned by Gradio Space.');
+
+            state.liveProgressLabel = state.lang === 'en' ? 'Rendering MP4 on Wan 2.2 GPU...' : 'Wan 2.2 GPU पर वीडियो रेंडर हो रहा है...';
+            render();
+
+            const streamRes = await fetch(`${targetUrl}${prefix}/call${endpoint}/${event_id}`);
+            const streamText = await streamRes.text();
+            if (streamText.includes('event: error')) {
+              throw new Error('Wan 2.2 GPU execution error or ZeroGPU quota exceeded.');
+            }
+            const match = streamText.match(/event: complete\s+data: (.*)/);
+            if (!match) throw new Error('Generation stream ended without completed MP4 output.');
+
+            const parsed = JSON.parse(match[1]);
+            const videoObj = parsed?.[0]?.video || parsed?.[0];
+            const rawUrl = videoObj?.url || videoObj?.path;
+            if (!rawUrl) throw new Error('No MP4 video URL returned by Wan 2.2.');
+
+            job.videoUrl = rawUrl.startsWith('http') ? rawUrl : `${targetUrl}${prefix}/file=${rawUrl}`;
+            job.status = 'completed';
+            state.currentUser.credits = Math.max(0, state.currentUser.credits - 1);
+          } else {
+            const backendRes = await fetch('/api/generate', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                imageUrl: job.imagePreview,
+                prompt: job.prompt,
+                negativePrompt: job.negativePrompt,
+                aspectRatio: job.aspectRatio,
+                durationSeconds: job.duration
+              })
+            });
+            const backendData = await backendRes.json();
+            if (!backendRes.ok || !backendData.videoUrl) {
+              throw new Error(backendData.message || backendData.error || 'AI ENGINE NOT CONFIGURED: Set WAN22_GRADIO_SPACE_URL on Vercel.');
+            }
+            job.videoUrl = backendData.videoUrl;
+            job.status = 'completed';
+            state.currentUser.credits = Math.max(0, state.currentUser.credits - 1);
+          }
+        } catch (err) {
+          const msg = err?.message || 'Generation failed.';
+          const isCors = msg.includes('Failed to fetch') || msg.includes('NetworkError');
+          const reason = isCors
+            ? (state.lang === 'en'
+                ? 'Browser CORS Blocked: Hugging Face Spaces block direct requests from preview sandboxes. Deploy to Vercel (see Backend & SQL Docs tab) to generate real videos via /api/generate.'
+                : 'ब्राउज़र CORS ब्लॉक: प्रीव्यू से सीधे Hugging Face Space को कॉल ब्लॉक होती है। असली वीडियो के लिए Vercel पर डिप्लॉय करें।')
+            : msg;
+          job.status = 'failed';
+          job.errorReason = reason;
+          state.formError = reason;
+        } finally {
+          state.isSubmitting = false;
+          state.liveProgressLabel = '';
+          render();
+        }
+      }
+
+      // ======================================================================
+      // 5. RENDER FUNCTION
+      // ======================================================================
+      function render() {
+        const t = TRANSLATIONS[state.lang];
+        const user = state.currentUser;
+        const userJobs = state.jobs.filter((j) => j.userId === user.id);
+        const completedVideos = userJobs.filter((j) => j.status === 'completed' && j.videoUrl);
+        const latestVideo = completedVideos[0] || null;
+
+        document.getElementById('app').innerHTML = `
+          <header class="sticky top-0 z-30 bg-[#060B19]/90 backdrop-blur-md border-b border-slate-800/80 px-4 py-3">
+            <div class="max-w-3xl mx-auto flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 via-indigo-600 to-orange-500 flex items-center justify-center font-bold text-white text-xs shadow-md">AI</div>
+                <div>
+                  <h1 class="font-extrabold text-xs sm:text-sm tracking-wide bg-gradient-to-r from-blue-400 via-sky-300 to-orange-400 bg-clip-text text-transparent">${escapeHtml(t.brandName)}</h1>
+                  <p class="text-[10px] text-slate-400 hidden sm:block">${escapeHtml(t.tagline)}</p>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <div class="px-2.5 py-1 rounded-full bg-blue-950/70 border border-blue-500/30 flex items-center gap-1.5">
+                  <span class="text-xs font-bold text-blue-200">${user.credits}</span>
+                  <span class="text-[10px] text-slate-400 hidden sm:inline">${escapeHtml(t.creditsRemaining)}</span>
+                </div>
+                <button id="langToggleBtn" class="px-2.5 py-1.5 rounded-full bg-slate-900 border border-slate-700/80 text-xs font-medium text-slate-200 hover:border-orange-500/50">
+                  ${state.lang === 'en' ? 'हिंदी' : 'EN'}
+                </button>
+              </div>
+            </div>
+
+            <nav class="max-w-3xl mx-auto mt-3 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              <button data-tab="studio" class="tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap ${state.activeTab === 'studio' ? 'bg-gradient-to-r from-blue-600 to-orange-500 text-white' : 'bg-slate-900/80 text-slate-400'}">${escapeHtml(t.navStudio)}</button>
+              <button data-tab="videos" class="tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap ${state.activeTab === 'videos' ? 'bg-gradient-to-r from-blue-600 to-orange-500 text-white' : 'bg-slate-900/80 text-slate-400'}">${escapeHtml(t.navVideos)} (${completedVideos.length})</button>
+              <button data-tab="admin" class="tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap ${state.activeTab === 'admin' ? 'bg-gradient-to-r from-blue-600 to-orange-500 text-white' : 'bg-slate-900/80 text-slate-400'}">${escapeHtml(t.navAdmin)}</button>
+              <button data-tab="docs" class="tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap ${state.activeTab === 'docs' ? 'bg-gradient-to-r from-blue-600 to-orange-500 text-white' : 'bg-slate-900/80 text-slate-400'}">${escapeHtml(t.navDocs)}</button>
+            </nav>
+          </header>
+
+          <main class="max-w-3xl mx-auto px-4 pt-5 space-y-5">
+            ${state.activeTab === 'studio' ? `
+              <div class="bg-[#0C1428] border border-orange-500/30 rounded-2xl p-4 space-y-3 shadow-lg">
+                <div class="flex items-center justify-between gap-2">
+                  <h2 class="text-xs font-bold uppercase tracking-wider text-orange-300">${escapeHtml(t.providerNotConfigured)}</h2>
+                  <span class="text-[10px] font-mono px-2 py-0.5 rounded-full border ${state.apiTestResult?.ok ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : 'bg-orange-500/10 text-orange-300 border-orange-500/25'}">
+                    ${state.apiTestResult?.ok ? 'LIVE WAN 2.2' : 'READY'}
+                  </span>
+                </div>
+                <p class="text-xs text-slate-300 leading-relaxed">${escapeHtml(t.providerNotConfiguredDesc)}</p>
+
+                <div class="flex flex-wrap gap-1.5">
+                  ${SPACE_PRESETS.map((p) => `
+                    <button type="button" data-preset="${escapeHtml(p.url)}" class="preset-btn px-2.5 py-1 rounded-lg text-[10px] font-medium border ${state.gradioSpaceUrl === p.url ? 'bg-blue-600/20 border-blue-500 text-blue-300' : 'bg-slate-900 border-slate-800 text-slate-400'}">
+                      ${escapeHtml(p.label)}
+                    </button>
+                  `).join('')}
+                  <button type="button" data-preset="" class="preset-btn px-2.5 py-1 rounded-lg text-[10px] font-medium border ${state.gradioSpaceUrl.trim() === '' ? 'bg-orange-600/20 border-orange-500 text-orange-300' : 'bg-slate-900 border-slate-800 text-slate-400'}">
+                    ${state.lang === 'en' ? 'Server Env (/api/generate)' : 'सर्वर रूट (/api/generate)'}
+                  </button>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-2">
+                  <input id="spaceUrlInput" type="url" value="${escapeHtml(state.gradioSpaceUrl)}" placeholder="https://your-wan22-space.hf.space" class="flex-1 px-3 py-2 rounded-xl bg-[#070D1D] border border-slate-800 text-xs text-white focus:outline-none focus:border-blue-500" />
+                  <button id="testApiBtn" type="button" ${state.isTestingApi ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-blue-500/40 text-xs font-semibold text-blue-300 whitespace-nowrap">
+                    ${state.isTestingApi ? escapeHtml(t.testingApiBtn) : escapeHtml(t.testApiBtn)}
+                  </button>
+                </div>
+
+                ${state.apiTestResult ? `
+                  <div class="p-2.5 rounded-xl border text-xs ${state.apiTestResult.ok ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300' : 'bg-red-500/10 border-red-500/30 text-red-300'}">
+                    ${escapeHtml(state.apiTestResult.message)}
+                  </div>
+                ` : ''}
+              </div>
+
+              <section class="bg-[#0C1428] border border-slate-800/90 rounded-2xl p-4 sm:p-6 shadow-xl space-y-5">
+                <div>
+                  <div class="flex items-center justify-between mb-2">
+                    <label class="text-xs font-bold uppercase tracking-wider text-blue-300">${escapeHtml(t.uploadTitle)}</label>
+                    ${state.selectedImage ? `<button id="removeImgBtn" type="button" class="text-xs text-red-400 font-medium">${escapeHtml(t.removeImage)}</button>` : ''}
+                  </div>
+                  ${!state.selectedImage ? `
+                    <div id="dropzoneBtn" class="border-2 border-dashed border-slate-700/80 hover:border-blue-500/70 rounded-2xl p-6 text-center cursor-pointer bg-[#070D1D]/70 transition">
+                      <p class="text-sm font-semibold text-slate-200">${escapeHtml(t.uploadTitle)}</p>
+                      <p class="text-xs text-slate-400 mt-1">${escapeHtml(t.uploadHint)}</p>
+                    </div>
+                  ` : `
+                    <div class="rounded-2xl overflow-hidden border border-slate-700 bg-[#070D1D]">
+                      <img src="${escapeHtml(state.selectedImage.url)}" alt="Preview" class="w-full max-h-72 object-contain mx-auto" />
+                      <div class="px-3 py-2 bg-slate-950/90 border-t border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
+                        <span class="truncate max-w-[200px]">${escapeHtml(state.selectedImage.name)}</span>
+                        <span>${(state.selectedImage.size / (1024 * 1024)).toFixed(2)} MB</span>
+                      </div>
+                    </div>
+                  `}
+                  <input id="imageFileInput" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" />
+                </div>
+
+                <div class="space-y-3">
+                  <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-blue-300 mb-2">${escapeHtml(t.promptLabel)}</label>
+                    <textarea id="promptInput" rows="3" placeholder="${escapeHtml(t.promptPlaceholder)}" class="w-full px-3.5 py-3 rounded-xl bg-[#070D1D] border border-slate-800 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 resize-none">${escapeHtml(state.prompt)}</textarea>
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-400 mb-1.5">${escapeHtml(t.negativePromptLabel)}</label>
+                    <input id="negPromptInput" type="text" value="${escapeHtml(state.negativePrompt)}" placeholder="${escapeHtml(t.negativePromptPlaceholder)}" class="w-full px-3.5 py-2 rounded-xl bg-[#070D1D] border border-slate-800 text-xs text-slate-300 placeholder-slate-500 focus:outline-none focus:border-blue-500" />
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">${escapeHtml(t.aspectRatioLabel)}</label>
+                    <div class="grid grid-cols-3 gap-2">
+                      ${['9:16', '16:9', '1:1'].map((r) => `
+                        <button type="button" data-ratio="${r}" class="ratio-btn py-2.5 rounded-xl text-xs font-bold border ${state.aspectRatio === r ? 'bg-blue-600 border-blue-400 text-white' : 'bg-[#070D1D] border-slate-800 text-slate-400'}">${r}</button>
+                      `).join('')}
+                    </div>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">${escapeHtml(t.durationLabel)}</label>
+                    <div class="grid grid-cols-3 gap-2">
+                      ${[3, 5, 10].map((d) => `
+                        <button type="button" data-duration="${d}" class="duration-btn py-2.5 rounded-xl text-xs font-bold border ${state.duration === d ? 'bg-orange-600 border-orange-400 text-white' : 'bg-[#070D1D] border-slate-800 text-slate-400'}">${d}s</button>
+                      `).join('')}
+                    </div>
+                  </div>
+                </div>
+
+                ${state.formError ? `
+                  <div class="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-300 leading-relaxed">
+                    ${escapeHtml(state.formError)}
+                  </div>
+                ` : ''}
+
+                <button id="generateBtn" type="button" ${state.isSubmitting ? 'disabled' : ''} class="w-full py-3.5 rounded-xl font-bold text-sm text-white bg-gradient-to-r from-blue-600 via-indigo-600 to-orange-500 hover:opacity-95 disabled:opacity-60 transition shadow-lg">
+                  ${state.isSubmitting ? escapeHtml(state.liveProgressLabel || t.generatingBtn) : escapeHtml(t.generateBtn)}
+                </button>
+              </section>
+
+              <section class="bg-[#0C1428] border border-slate-800/90 rounded-2xl p-4 sm:p-5 space-y-3 shadow-xl">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-xs font-bold uppercase tracking-wider text-blue-300">Studio Preview & Player</h3>
+                  <span class="text-[10px] font-mono px-2.5 py-0.5 rounded-full border ${latestVideo ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : 'bg-slate-900 text-slate-400 border-slate-700'}">
+                    ${latestVideo ? 'Ready to Play' : 'Awaiting Wan 2.2 Output'}
+                  </span>
+                </div>
+                ${latestVideo ? `
+                  <div class="space-y-2.5">
+                    <video src="${escapeHtml(latestVideo.videoUrl)}" controls playsinline class="w-full rounded-xl bg-black max-h-80 border border-slate-800"></video>
+                    <div class="flex items-center justify-between text-xs text-slate-300">
+                      <span class="truncate max-w-[200px]">${escapeHtml(latestVideo.prompt)}</span>
+                      <a href="${escapeHtml(latestVideo.videoUrl)}" download="shivay-wan22-${escapeHtml(latestVideo.id)}.mp4" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold">${escapeHtml(t.downloadMp4)}</a>
+                    </div>
+                  </div>
+                ` : `
+                  <div class="rounded-xl bg-[#070D1D] border border-slate-800/90 py-8 px-4 text-center">
+                    <p class="text-xs font-medium text-slate-300">${state.lang === 'en' ? 'No fake or backup streams will ever play here.' : 'यहाँ कभी भी नकली या बैकअप वीडियो नहीं चलाया जाएगा।'}</p>
+                    <p class="text-[11px] text-slate-500 mt-1">${state.lang === 'en' ? 'Connect a live Wan 2.2 Gradio Space (or deploy to Vercel) to render your real MP4.' : 'असली MP4 वीडियो रेंडर करने के लिए लाइव Wan 2.2 Space या Vercel बैकएंड कनेक्ट करें।'}</p>
+                  </div>
+                `}
+              </section>
+
+              ${userJobs.length ? `
+                <section class="space-y-3">
+                  <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 px-1">${escapeHtml(t.jobQueueStatus)}</h3>
+                  ${userJobs.map((j) => `
+                    <div class="bg-[#0C1428] border border-slate-800 rounded-2xl p-4 space-y-2">
+                      <div class="flex items-start gap-3">
+                        <img src="${escapeHtml(j.imagePreview)}" alt="${escapeHtml(j.imageName)}" class="w-12 h-12 rounded-xl object-cover border border-slate-700 shrink-0" />
+                        <div class="flex-1 min-w-0">
+                          <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-mono text-slate-400">${escapeHtml(j.id)}</span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${j.status === 'completed' ? 'bg-emerald-500/20 text-emerald-300' : j.status === 'failed' ? 'bg-red-500/20 text-red-300' : 'bg-amber-500/20 text-amber-300'}">${escapeHtml(j.status)}</span>
+                          </div>
+                          <p class="text-xs text-slate-200 mt-1">${escapeHtml(j.prompt)}</p>
+                          <p class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(j.aspectRatio)} • ${j.duration}s • ${escapeHtml(j.createdAt)}</p>
+                        </div>
+                      </div>
+                      ${j.errorReason ? `<div class="p-2.5 rounded-xl bg-red-950/50 border border-red-500/25 text-[11px] text-red-300">${escapeHtml(j.errorReason)}</div>` : ''}
+                    </div>
+                  `).join('')}
+                </section>
+              ` : ''}
+            ` : ''}
+
+            ${state.activeTab === 'videos' ? `
+              <section class="space-y-4">
+                <h2 class="text-base font-bold text-white">${escapeHtml(t.myVideosTitle)}</h2>
+                ${completedVideos.length === 0 ? `
+                  <div class="bg-[#0C1428] border border-slate-800 rounded-2xl p-10 text-center">
+                    <p class="text-sm text-slate-300 font-medium">${escapeHtml(t.noVideos)}</p>
+                  </div>
+                ` : `
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    ${completedVideos.map((vid) => `
+                      <div class="bg-[#0C1428] border border-slate-800 rounded-2xl overflow-hidden flex flex-col">
+                        <video src="${escapeHtml(vid.videoUrl)}" controls playsinline poster="${escapeHtml(vid.imagePreview)}" class="w-full aspect-video bg-black object-contain"></video>
+                        <div class="p-3.5 space-y-3">
+                          <div>
+                            <p class="text-xs font-medium text-slate-200">${escapeHtml(vid.prompt)}</p>
+                            <p class="text-[11px] text-slate-500 mt-1">${escapeHtml(vid.aspectRatio)} • ${vid.duration}s • ${escapeHtml(vid.createdAt)}</p>
+                          </div>
+                          <div class="flex items-center justify-between gap-2">
+                            <a href="${escapeHtml(vid.videoUrl)}" download="shivay-${escapeHtml(vid.id)}.mp4" class="flex-1 py-2 rounded-xl bg-blue-600/20 border border-blue-500/30 text-xs font-semibold text-blue-300 text-center">${escapeHtml(t.downloadMp4)}</a>
+                            <button data-delete-job="${escapeHtml(vid.id)}" class="delete-job-btn px-3 py-2 rounded-xl bg-red-500/10 border border-red-500/25 text-xs text-red-400">${escapeHtml(t.deleteAsset)}</button>
+                          </div>
+                        </div>
+                      </div>
+                    `).join('')}
+                  </div>
+                `}
+              </section>
+            ` : ''}
+
+            ${state.activeTab === 'admin' ? `
+              <section class="space-y-4">
+                <h2 class="text-base font-bold text-white">${escapeHtml(t.adminDashboard)}</h2>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div class="bg-[#0C1428] border border-slate-800 rounded-2xl p-3.5">
+                    <p class="text-[11px] text-slate-400">${escapeHtml(t.totalUsers)}</p>
+                    <p class="text-xl font-extrabold text-white mt-1">${state.users.length}</p>
+                  </div>
+                  <div class="bg-[#0C1428] border border-slate-800 rounded-2xl p-3.5">
+                    <p class="text-[11px] text-slate-400">${escapeHtml(t.totalGenerations)}</p>
+                    <p class="text-xl font-extrabold text-blue-400 mt-1">${state.jobs.length}</p>
+                  </div>
+                  <div class="bg-[#0C1428] border border-slate-800 rounded-2xl p-3.5">
+                    <p class="text-[11px] text-slate-400">${escapeHtml(t.successJobs)}</p>
+                    <p class="text-xl font-extrabold text-emerald-400 mt-1">${state.jobs.filter((j) => j.status === 'completed').length}</p>
+                  </div>
+                  <div class="bg-[#0C1428] border border-slate-800 rounded-2xl p-3.5">
+                    <p class="text-[11px] text-slate-400">${escapeHtml(t.failedJobs)}</p>
+                    <p class="text-xl font-extrabold text-red-400 mt-1">${state.jobs.filter((j) => j.status === 'failed').length}</p>
+                  </div>
+                </div>
+                <div class="bg-[#0C1428] border border-slate-800 rounded-2xl p-4 space-y-3">
+                  <h3 class="text-xs font-bold uppercase tracking-wider text-blue-300">${escapeHtml(t.manageUsers)}</h3>
+                  ${state.users.map((u) => `
+                    <div class="py-2.5 border-b border-slate-800/80 last:border-b-0 flex items-center justify-between gap-2">
+                      <div>
+                        <p class="text-xs font-bold text-white">${escapeHtml(u.name)}</p>
+                        <p class="text-[11px] text-slate-400">${escapeHtml(u.email)} • ${u.credits} credits</p>
+                      </div>
+                      <div class="flex gap-1.5">
+                        <button data-uid="${u.id}" data-delta="5" class="credit-btn px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-[11px] font-semibold text-emerald-300">${escapeHtml(t.addCredits)}</button>
+                        <button data-uid="${u.id}" data-delta="-1" class="credit-btn px-2.5 py-1 rounded-lg bg-red-500/15 border border-red-500/30 text-[11px] font-semibold text-red-300">${escapeHtml(t.deductCredits)}</button>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              </section>
+            ` : ''}
+
+            ${state.activeTab === 'docs' ? `
+              <section class="space-y-5">
+                ${DOC_BLOCKS.map((b) => `
+                  <div class="bg-[#0C1428] border border-slate-800 rounded-2xl overflow-hidden">
+                    <div class="px-4 py-3 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between gap-2">
+                      <h3 class="text-xs font-bold text-blue-300">${escapeHtml(b.title)}</h3>
+                      <button data-copy-key="${b.key}" class="copy-btn px-2.5 py-1 rounded-lg bg-blue-600/20 border border-blue-500/30 text-[11px] font-semibold text-blue-200">
+                        ${state.copiedBlock === b.key ? escapeHtml(t.copied) : escapeHtml(t.copyCode)}
+                      </button>
+                    </div>
+                    <pre class="p-4 text-[11px] leading-relaxed text-slate-300 overflow-x-auto max-h-72 font-mono bg-[#070D1D]"><code>${escapeHtml(b.code)}</code></pre>
+                  </div>
+                `).join('')}
+              </section>
+            ` : ''}
+          </main>
+        `;
+
+        bindEvents();
+      }
+
+      function bindEvents() {
+        document.getElementById('langToggleBtn')?.addEventListener('click', () => {
+          state.lang = state.lang === 'en' ? 'hi' : 'en';
+          render();
+        });
+
+        document.querySelectorAll('.tab-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.activeTab = btn.getAttribute('data-tab');
+            render();
+          });
+        });
+
+        document.querySelectorAll('.preset-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.gradioSpaceUrl = btn.getAttribute('data-preset') || '';
+            state.apiTestResult = null;
+            render();
+          });
+        });
+
+        document.getElementById('spaceUrlInput')?.addEventListener('input', (e) => {
+          state.gradioSpaceUrl = e.target.value;
+        });
+
+        document.getElementById('testApiBtn')?.addEventListener('click', testApiConnection);
+
+        document.getElementById('dropzoneBtn')?.addEventListener('click', () => {
+          document.getElementById('imageFileInput')?.click();
+        });
+
+        document.getElementById('imageFileInput')?.addEventListener('change', (e) => {
+          const t = TRANSLATIONS[state.lang];
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const allowed = ['image/jpeg', 'image/png', 'image/webp'];
+          if (!allowed.includes(file.type) || file.size > 10 * 1024 * 1024) {
+            state.formError = t.fileValidationErr;
+            render();
+            return;
+          }
+          state.formError = null;
+          state.selectedImage = {
+            url: URL.createObjectURL(file),
+            name: file.name,
+            size: file.size
+          };
+          render();
+        });
+
+        document.getElementById('removeImgBtn')?.addEventListener('click', () => {
+          if (state.selectedImage?.url) URL.revokeObjectURL(state.selectedImage.url);
+          state.selectedImage = null;
+          render();
+        });
+
+        document.getElementById('promptInput')?.addEventListener('input', (e) => {
+          state.prompt = e.target.value;
+        });
+
+        document.getElementById('negPromptInput')?.addEventListener('input', (e) => {
+          state.negativePrompt = e.target.value;
+        });
+
+        document.querySelectorAll('.ratio-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.aspectRatio = btn.getAttribute('data-ratio');
+            render();
+          });
+        });
+
+        document.querySelectorAll('.duration-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.duration = Number(btn.getAttribute('data-duration'));
+            render();
+          });
+        });
+
+        document.getElementById('generateBtn')?.addEventListener('click', generateVideo);
+
+        document.querySelectorAll('.delete-job-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-delete-job');
+            state.jobs = state.jobs.filter((j) => j.id !== id);
+            render();
+          });
+        });
+
+        document.querySelectorAll('.credit-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const uid = btn.getAttribute('data-uid');
+            const delta = Number(btn.getAttribute('data-delta'));
+            const target = state.users.find((u) => u.id === uid);
+            if (target) {
+              target.credits = Math.max(0, target.credits + delta);
+              if (state.currentUser.id === uid) state.currentUser.credits = target.credits;
+              render();
+            }
+          });
+        });
+
+        document.querySelectorAll('.copy-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const key = btn.getAttribute('data-copy-key');
+            const block = DOC_BLOCKS.find((b) => b.key === key);
+            if (block && navigator.clipboard) {
+              navigator.clipboard.writeText(block.code);
+              state.copiedBlock = key;
+              render();
+              setTimeout(() => {
+                state.copiedBlock = null;
+                render();
+              }, 1800);
+            }
+          });
+        });
+      }
+
+      render();
+    })();
+  </script>
+</body>
+</html>
+```

@@ -1,0 +1,2045 @@
+```react
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  Video,
+  Upload,
+  Sparkles,
+  Play,
+  Download,
+  Trash2,
+  User,
+  LogOut,
+  Shield,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  AlertTriangle,
+  Globe,
+  Plus,
+  Minus,
+  Settings,
+  Database,
+  Server,
+  Terminal,
+  FileCode,
+  Check,
+  Copy,
+  RefreshCw,
+  Image as ImageIcon,
+  Film,
+  Zap,
+  ChevronRight,
+  Info,
+  CreditCard,
+  Users,
+  Activity
+} from 'lucide-react';
+
+// ============================================================================
+// 1. TRANSLATIONS (ENGLISH & HINDI BILINGUAL SUPPORT)
+// ============================================================================
+const TRANSLATIONS = {
+  en: {
+    brand: "SHIVAY AI VIDEO STUDIO",
+    tagline: "Turn Your Images Into Motion",
+    navStudio: "Studio",
+    navHistory: "My Videos",
+    navAdmin: "Admin Panel",
+    navSetup: "Backend & SQL Docs",
+    loginTitle: "Welcome to Shivay AI",
+    loginSubtitle: "Sign in to transform static images into cinematic AI motion.",
+    emailLabel: "Email Address",
+    passwordLabel: "Password",
+    signInBtn: "Sign In",
+    signUpBtn: "Create Free Account",
+    demoUserBtn: "Quick Login: Demo Creator",
+    demoAdminBtn: "Quick Login: Admin Account",
+    freeCreditsBadge: "Free Credits",
+    uploadTitle: "Upload Reference Image",
+    uploadDesc: "Supports JPG, PNG, WEBP up to 10MB",
+    removeImage: "Remove",
+    promptLabel: "AI Motion Prompt (English or Hindi)",
+    promptPlaceholder: "e.g., Cinematic slow camera pan, wind blowing through hair, golden hour lighting... / या हिंदी में लिखें: हवा में लहराते बाल, धीमा कैमरा ज़ूम...",
+    negativePromptLabel: "Negative Prompt (Optional - Things to avoid)",
+    negativePromptPlaceholder: "blurry, low quality, distorted face, watermark, shaky camera, artifacts...",
+    aspectRatioLabel: "Aspect Ratio",
+    durationLabel: "Video Duration (Wan 2.2 Capability)",
+    generateBtn: "Generate Video",
+    generatingBtn: "Processing in Queue...",
+    testApiBtn: "Test API Connection",
+    testingApiBtn: "Testing Space...",
+    providerStatusTitle: "AI Engine Status",
+    providerNotConfigured: "AI Engine Not Configured",
+    providerNotConfiguredDesc: "Server WAN22_GRADIO_SPACE_URL is not configured yet, or test a public Hugging Face Wan 2.2 Gradio Space URL below. No fake videos will ever be generated.",
+    providerReady: "Wan 2.2 Gradio Adapter Connected",
+    jobQueueStatus: "Job Queue & Telemetry",
+    statusQueued: "Queued",
+    statusProcessing: "Processing on GPU",
+    statusCompleted: "Completed",
+    statusFailed: "Failed / Engine Offline",
+    myVideosTitle: "My Generated Videos & Assets",
+    noVideos: "No video jobs found yet. Upload an image in the Studio to start.",
+    downloadMp4: "Download MP4",
+    deleteAsset: "Delete Record",
+    adminDashboard: "Admin Control Center",
+    totalUsers: "Total Users",
+    totalGenerations: "Total Jobs",
+    successJobs: "Completed Jobs",
+    failedJobs: "Failed / Unconfigured",
+    manageUsers: "Manage Users & Free Credits",
+    allGenerations: "Global Generation Queue",
+    addCredits: "+5 Credits",
+    deductCredits: "-1 Credit",
+    logout: "Logout",
+    fileValidationErr: "Invalid file. Only JPG, PNG, or WEBP under 10MB are allowed.",
+    insufficientCredits: "Insufficient free credits. Contact admin or adjust free tier limits.",
+    promptRequired: "Please enter a motion prompt and upload an image first.",
+    copyCode: "Copy Code",
+    copied: "Copied!"
+  },
+  hi: {
+    brand: "शिवाय एआई वीडियो स्टूडियो",
+    tagline: "अपनी तस्वीरों को गति दें (Turn Your Images Into Motion)",
+    navStudio: "स्टूडियो",
+    navHistory: "मेरे वीडियो",
+    navAdmin: "एडमिन पैनल",
+    navSetup: "बैकएंड और SQL गाइड",
+    loginTitle: "शिवाय एआई में आपका स्वागत है",
+    loginSubtitle: "अपनी तस्वीरों को शानदार एआई वीडियो में बदलने के लिए लॉगिन करें।",
+    emailLabel: "ईमेल पता",
+    passwordLabel: "पासवर्ड",
+    signInBtn: "लॉगिन करें",
+    signUpBtn: "मुफ्त अकाउंट बनाएं",
+    demoUserBtn: "डेमो क्रिएटर लॉगिन",
+    demoAdminBtn: "एडमिन लॉगिन",
+    freeCreditsBadge: "मुफ्त क्रेडिट्स",
+    uploadTitle: "तस्वीर अपलोड करें",
+    uploadDesc: "JPG, PNG, WEBP (अधिकतम 10MB)",
+    removeImage: "हटाएं",
+    promptLabel: "एआई मोशन प्रॉम्प्ट (हिंदी या अंग्रेजी में)",
+    promptPlaceholder: "उदाहरण: धीमा सिनेमाई कैमरा मूवमेंट, हवा में लहराते बाल, सुनहरी धूप... या अंग्रेजी में लिखें...",
+    negativePromptLabel: "नेगेटिव प्रॉम्प्ट (वैकल्पिक - जो वीडियो में नहीं चाहिए)",
+    negativePromptPlaceholder: "धुंधला, खराब क्वालिटी, विकृत चेहरा, वॉटरमार्क...",
+    aspectRatioLabel: "आस्पेक्ट रेशियो (आकार)",
+    durationLabel: "वीडियो की अवधि (Wan 2.2 मॉडल)",
+  // 2. GENERATIONS TABLE (Job Queue & Telemetry)
+CREATE TABLE public.generations (
+  id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+  user_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE NOT NULL,
+  source_image_path TEXT NOT NULL,
+  source_image_url TEXT,
+  prompt TEXT NOT NULL,
+  negative_prompt TEXT DEFAULT 'blurry, low quality, distorted, watermark, static',
+  aspect_ratio TEXT NOT NULL CHECK (aspect_ratio IN ('9:16', '16:9', '1:1')),
+  duration_seconds INTEGER NOT NULL CHECK (duration_seconds IN (3, 5)),
+  status TEXT NOT NULL DEFAULT 'queued' CHECK (status IN ('queued', 'processing', 'completed', 'failed')),
+  output_video_path TEXT,
+  output_video_url TEXT,
+  error_code TEXT,
+  error_message TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  completed_at TIMESTAMPTZ
+);
+
+-- 3. VIDEO HISTORY TABLE
+CREATE TABLE public.video_history (
+  id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+  user_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE NOT NULL,
+  generation_id UUID REFERENCES public.generations(id) ON DELETE CASCADE NOT NULL,
+  title TEXT NOT NULL,
+  video_storage_path TEXT NOT NULL,
+  thumbnail_storage_path TEXT,
+  aspect_ratio TEXT NOT NULL,
+  duration_seconds INTEGER NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 4. CREDIT TRANSACTIONS AUDIT LOG
+CREATE TABLE public.credit_transactions (
+  id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+  user_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE NOT NULL,
+  amount INTEGER NOT NULL,
+  reason TEXT NOT NULL,
+  generation_id UUID REFERENCES public.generations(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- ENABLE ROW LEVEL SECURITY (RLS)
+ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.generations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.video_history ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.credit_transactions ENABLE ROW LEVEL SECURITY;
+
+-- RLS POLICIES (Strict User Isolation)
+CREATE POLICY "Users can view own profile" ON public.profiles FOR SELECT USING (auth.uid() = id);
+CREATE POLICY "Users can update own language" ON public.profiles FOR UPDATE USING (auth.uid() = id);
+CREATE POLICY "Users view own generations" ON public.generations FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "Users view own video history" ON public.video_history FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "Users delete own video history" ON public.video_history FOR DELETE USING (auth.uid() = user_id);
+CREATE POLICY "Users view own credit logs" ON public.credit_transactions FOR SELECT USING (auth.uid() = user_id);
+`;
+
+const ENV_EXAMPLE_FILE = `# ============================================================================
+# SHIVAY AI VIDEO STUDIO - ENVIRONMENT VARIABLES (.env.local / Vercel)
+# ============================================================================
+
+# 1. PUBLIC CLIENT VARIABLES (Safe for Browser)
+NEXT_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-public-key
+NEXT_PUBLIC_APP_NAME="Shivay AI Video Studio"
+
+# 2. SERVER-SIDE SECRETS (NEVER expose to frontend!)
+SUPABASE_SERVICE_ROLE_KEY=your-supabase-service-role-secret-key
+
+# 3. WAN 2.2 IMAGE-TO-VIDEO GRADIO PROVIDER CONFIGURATION (₹0 FREE HUGGING FACE SPACE)
+# Set your active Hugging Face Wan 2.2 Image-to-Video Space URL on Vercel (Server-side only)
+WAN22_GRADIO_SPACE_URL=https://wan-ai-wan-2-2-i2v-14b.hf.space
+HF_API_TOKEN=hf_your_optional_free_hugging_face_read_token
+
+# 4. FREE PLAN & RATE LIMIT CONTROLS
+FREE_TIER_DEFAULT_CREDITS=5
+MAX_UPLOAD_MB=10
+GENERATION_TIMEOUT_MS=180000
+`;
+
+const BACKEND_ADAPTER_CODE = `// ============================================================================
+// server/providers/wan22GradioAdapter.ts
+// Real Hugging Face Wan 2.2 Image-to-Video Gradio 5 Adapter (Zero Paid APIs)
+// ============================================================================
+
+export interface I2VGenerationRequest {
+  jobId: string;
+  imageUrl: string;
+  prompt: string;
+  negativePrompt?: string;
+  aspectRatio: '9:16' | '16:9' | '1:1';
+  durationSeconds: 3 | 5;
+}
+
+export interface I2VProviderResult {
+  status: 'completed' | 'failed';
+  videoUrl?: string;
+  errorCode?: 'NOT_CONFIGURED' | 'ENDPOINT_MISMATCH' | 'GPU_UNAVAILABLE' | 'RATE_LIMITED' | 'TIMEOUT' | 'PROVIDER_ERROR';
+  errorMessage?: string;
+}
+
+export class Wan22GradioAdapter {
+  private spaceUrl: string | undefined;
+  private hfToken: string | undefined;
+  private timeoutMs: number;
+
+  constructor(overrideSpaceUrl?: string) {
+    this.spaceUrl = (overrideSpaceUrl || process.env.WAN22_GRADIO_SPACE_URL)?.replace(/\\/$/, '');
+    this.hfToken = process.env.HF_API_TOKEN;
+    this.timeoutMs = Number(process.env.GENERATION_TIMEOUT_MS || 180000);
+  }
+
+  public isConfigured(): boolean {
+    return Boolean(this.spaceUrl && this.spaceUrl.startsWith('https://'));
+  }
+
+  private getHeaders(isJson = true): Record<string, string> {
+    const headers: Record<string, string> = {};
+    if (isJson) headers['Content-Type'] = 'application/json';
+    if (this.hfToken) headers['Authorization'] = \`Bearer \${this.hfToken}\`;
+    return headers;
+  }
+
+  /**
+   * 1. Inspect /gradio_api/info to verify live connection & auto-detect I2V endpoint
+   */
+  public async verifyAndDiscoverEndpoint(): Promise<{
+    valid: boolean;
+    endpoint?: string;
+    availableEndpoints?: string[];
+    reason?: string;
+  }> {
+    if (!this.isConfigured()) {
+      return { valid: false, reason: 'WAN22_GRADIO_SPACE_URL is not set in server environment variables.' };
+    }
+
+    try {
+      const infoRes = await fetch(\`\${this.spaceUrl}/gradio_api/info\`, {
+        method: 'GET',
+        headers: this.getHeaders(),
+        signal: AbortSignal.timeout(10000),
+      });
+
+      if (infoRes.status === 429) {
+        return { valid: false, reason: 'Hugging Face ZeroGPU rate limit exceeded (HTTP 429).' };
+      }
+      if (!infoRes.ok) {
+        return { valid: false, reason: \`Gradio Space unreachable or sleeping (HTTP \${infoRes.status}).\` };
+      }
+
+      const schema = await infoRes.json();
+      const named = Object.keys(schema?.named_endpoints || {});
+      // Match standard Wan 2.2 / Gradio Image-to-Video endpoint names
+      const preferred = ['/generate_video', '/image_to_video', '/i2v', '/predict', '/generate'];
+      const detected = preferred.find((ep) => named.includes(ep)) || named[0];
+
+      if (!detected) {
+        return {
+          valid: false,
+          availableEndpoints: named,
+          reason: 'Connected to Gradio Space, but no callable API endpoints were exposed.',
+        };
+      }
+
+      return { valid: true, endpoint: detected, availableEndpoints: named };
+    } catch (err: any) {
+      return { valid: false, reason: \`Gradio connection failed: \${err.message}\` };
+    }
+  }
+
+  /**
+   * 2. Upload source image to Gradio /gradio_api/upload so Gradio FileData works reliably
+   */
+  private async uploadImageToGradio(imageUrl: string): Promise<string> {
+    const imgRes = await fetch(imageUrl);
+    if (!imgRes.ok) throw new Error('Failed to fetch signed source image from Supabase Storage.');
+    const blob = await imgRes.blob();
+
+    const formData = new FormData();
+    formData.append('files', blob, 'input_frame.png');
+
+    const uploadRes = await fetch(\`\${this.spaceUrl}/gradio_api/upload\`, {
+      method: 'POST',
+      headers: this.getHeaders(false),
+      body: formData,
+      signal: AbortSignal.timeout(20000),
+    });
+
+    if (!uploadRes.ok) {
+      throw new Error(\`Gradio file upload failed with HTTP \${uploadRes.status}\`);
+    }
+
+    const uploadedPaths: string[] = await uploadRes.json();
+    if (!uploadedPaths?.[0]) {
+      throw new Error('Gradio upload did not return a temporary server file path.');
+    }
+    return uploadedPaths[0];
+  }
+
+  /**
+   * 3. Execute real Wan 2.2 Image-to-Video inference & stream SSE queue result
+   */
+  public async generateVideo(req: I2VGenerationRequest): Promise<I2VProviderResult> {
+    if (!this.isConfigured()) {
+      return {
+        status: 'failed',
+        errorCode: 'NOT_CONFIGURED',
+        errorMessage: 'AI Engine Not Configured: Set WAN22_GRADIO_SPACE_URL in Vercel Environment Variables.',
+      };
+    }
+
+    const discovery = await this.verifyAndDiscoverEndpoint();
+    if (!discovery.valid || !discovery.endpoint) {
+      return {
+        status: 'failed',
+        errorCode: 'ENDPOINT_MISMATCH',
+        errorMessage: discovery.reason,
+      };
+    }
+
+    try {
+      const gradioFilePath = await this.uploadImageToGradio(req.imageUrl);
+
+      const resolutionMap: Record<string, { width: number; height: number }> = {
+        '9:16': { width: 480, height: 832 },
+        '16:9': { width: 832, height: 480 },
+        '1:1': { width: 640, height: 640 },
+      };
+      const { width, height } = resolutionMap[req.aspectRatio];
+      const numFrames = req.durationSeconds === 5 ? 81 : 49; // 16fps Wan 2.2 standard
+      const negative = req.negativePrompt?.trim() || 'blurry, low quality, distorted, watermark, artifacts';
+
+      // Submit to Gradio 5 Queue
+      const callRes = await fetch(\`\${this.spaceUrl}/gradio_api/call\${discovery.endpoint}\`, {
+        method: 'POST',
+        headers: this.getHeaders(true),
+        body: JSON.stringify({
+          data: [
+            { path: gradioFilePath, meta: { _type: 'gradio.FileData' } },
+            req.prompt,
+            negative,
+            width,
+            height,
+            numFrames,
+          ],
+        }),
+        signal: AbortSignal.timeout(15000),
+      });
+
+      if (!callRes.ok) {
+        return {
+          status: 'failed',
+          errorCode: callRes.status === 429 ? 'RATE_LIMITED' : 'GPU_UNAVAILABLE',
+          errorMessage: \`Gradio queue rejected request (HTTP \${callRes.status})\`,
+        };
+      }
+
+      const { event_id } = await callRes.json();
+      if (!event_id) {
+        return {
+          status: 'failed',
+          errorCode: 'PROVIDER_ERROR',
+          errorMessage: 'Gradio Space did not return an event_id.',
+        };
+      }
+
+      // Stream SSE events until completion
+      const resultRes = await fetch(\`\${this.spaceUrl}/gradio_api/call\${discovery.endpoint}/\${event_id}\`, {
+        method: 'GET',
+        headers: this.getHeaders(false),
+        signal: AbortSignal.timeout(this.timeoutMs),
+      });
+
+      const rawStream = await resultRes.text();
+      if (rawStream.includes('event: error')) {
+        return {
+          status: 'failed',
+          errorCode: 'GPU_UNAVAILABLE',
+          errorMessage: 'Hugging Face ZeroGPU quota exceeded or Space inference error.',
+        };
+      }
+
+      const dataMatch = rawStream.match(/event: complete\\ndata: (.*)/);
+      if (!dataMatch?.[1]) {
+        return {
+          status: 'failed',
+          errorCode: 'PROVIDER_ERROR',
+          errorMessage: 'Incomplete response stream from Gradio Space.',
+        };
+      }
+
+      const outputArray = JSON.parse(dataMatch[1]);
+      const rawOutput = outputArray?.[0];
+      const resolvedVideoUrl =
+        typeof rawOutput === 'string'
+          ? rawOutput
+          : rawOutput?.url || (rawOutput?.path ? \`\${this.spaceUrl}/gradio_api/file=\${rawOutput.path}\` : null);
+
+      if (!resolvedVideoUrl) {
+        return {
+          status: 'failed',
+          errorCode: 'PROVIDER_ERROR',
+          errorMessage: 'Gradio completed without returning a playable MP4 URL.',
+        };
+      }
+
+      return { status: 'completed', videoUrl: resolvedVideoUrl };
+    } catch (err: any) {
+      return {
+        status: 'failed',
+        errorCode: err.name === 'TimeoutError' ? 'TIMEOUT' : 'PROVIDER_ERROR',
+        errorMessage:
+          err.name === 'TimeoutError'
+            ? 'Generation timed out waiting for Hugging Face GPU queue.'
+            : \`Provider error: \${err.message}\`,
+      };
+    }
+  }
+}
+`;
+
+const NODE_API_ROUTE_CODE = `// ============================================================================
+// 1) api/health.ts - Server-Side AI Engine Connection Tester (No Secrets Exposed)
+// 2) api/generate.ts - Real Image-to-Video Generation & Supabase Storage Saver
+// ============================================================================
+
+// --- FILE: api/health.ts ---
+import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { Wan22GradioAdapter } from '../server/providers/wan22GradioAdapter';
+
+export async function healthHandler(req: VercelRequest, res: VercelResponse) {
+  const adapter = new Wan22GradioAdapter();
+  if (!adapter.isConfigured()) {
+    return res.status(200).json({
+      configured: false,
+      connected: false,
+      message: 'AI Engine Not Configured: WAN22_GRADIO_SPACE_URL missing on server.',
+    });
+  }
+  const check = await adapter.verifyAndDiscoverEndpoint();
+  return res.status(200).json({
+    configured: true,
+    connected: check.valid,
+    endpoint: check.endpoint || null,
+    availableEndpoints: check.availableEndpoints || [],
+    message: check.valid ? \`Connected to Wan 2.2 Space (\${check.endpoint})\` : check.reason,
+  });
+}
+
+// --- FILE: api/generate.ts ---
+import { createClient } from '@supabase/supabase-js';
+
+const supabaseAdmin = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.SUPABASE_SERVICE_ROLE_KEY!
+);
+
+export default async function handler(req: VercelRequest, res: VercelResponse) {
+  if (req.method !== 'POST') {
+    return res.status(405).json({ error: 'Method Not Allowed' });
+  }
+
+  try {
+    const authHeader = req.headers.authorization;
+    if (!authHeader?.startsWith('Bearer ')) {
+      return res.status(401).json({ error: 'Missing authorization token' });
+    }
+    const token = authHeader.split(' ')[1];
+    const { data: { user }, error: authError } = await supabaseAdmin.auth.getUser(token);
+    if (authError || !user) {
+      return res.status(401).json({ error: 'Unauthorized session' });
+    }
+
+    const { imagePath, prompt, negativePrompt, aspectRatio, durationSeconds } = req.body;
+    if (!imagePath || !prompt || typeof prompt !== 'string' || prompt.trim().length < 2) {
+      return res.status(400).json({ error: 'Valid imagePath and motion prompt are required.' });
+    }
+    if (!['9:16', '16:9', '1:1'].includes(aspectRatio)) {
+      return res.status(400).json({ error: 'Invalid aspect ratio.' });
+    }
+    if (![3, 5].includes(Number(durationSeconds))) {
+      return res.status(400).json({ error: 'Invalid duration option.' });
+    }
+    if (!imagePath.startsWith(\`\${user.id}/\`)) {
+      return res.status(403).json({ error: 'Access denied to referenced storage path.' });
+    }
+
+    const { data: profile, error: profileErr } = await supabaseAdmin
+      .from('profiles')
+      .select('free_credits')
+      .eq('id', user.id)
+      .single();
+
+    if (profileErr || !profile || profile.free_credits < 1) {
+      return res.status(402).json({ error: 'Insufficient free credits.' });
+    }
+
+    const { data: job, error: jobErr } = await supabaseAdmin
+      .from('generations')
+      .insert({
+        user_id: user.id,
+        source_image_path: imagePath,
+        prompt: prompt.trim(),
+        negative_prompt: negativePrompt?.trim() || null,
+        aspect_ratio: aspectRatio,
+        duration_seconds: Number(durationSeconds),
+        status: 'queued',
+      })
+      .select()
+      .single();
+
+    if (jobErr || !job) {
+      return res.status(500).json({ error: 'Failed to create generation job.' });
+    }
+
+    const adapter = new Wan22GradioAdapter();
+    if (!adapter.isConfigured()) {
+      await supabaseAdmin
+        .from('generations')
+        .update({
+          status: 'failed',
+          error_code: 'NOT_CONFIGURED',
+          error_message: 'AI Engine Not Configured on server (WAN22_GRADIO_SPACE_URL missing).',
+        })
+        .eq('id', job.id);
+
+      return res.status(503).json({
+        jobId: job.id,
+        status: 'failed',
+        errorCode: 'NOT_CONFIGURED',
+        message: 'AI Engine Not Configured. Zero credits deducted.',
+      });
+    }
+
+    const { data: signedImg } = await supabaseAdmin.storage
+      .from('source-images')
+      .createSignedUrl(imagePath, 600);
+
+    await supabaseAdmin.from('generations').update({ status: 'processing' }).eq('id', job.id);
+
+    const result = await adapter.generateVideo({
+      jobId: job.id,
+      imageUrl: signedImg!.signedUrl,
+      prompt: prompt.trim(),
+      negativePrompt: negativePrompt?.trim(),
+      aspectRatio,
+      durationSeconds: Number(durationSeconds) as 3 | 5,
+    });
+
+    if (result.status === 'failed' || !result.videoUrl) {
+      await supabaseAdmin
+        .from('generations')
+        .update({
+          status: 'failed',
+          error_code: result.errorCode,
+          error_message: result.errorMessage,
+        })
+        .eq('id', job.id);
+
+      return res.status(502).json({
+        jobId: job.id,
+        status: 'failed',
+        errorCode: result.errorCode,
+        message: result.errorMessage,
+      });
+    }
+
+    // Download real MP4 from Gradio Space & save permanently to Supabase Storage
+    const videoResponse = await fetch(result.videoUrl);
+    const videoBuffer = Buffer.from(await videoResponse.arrayBuffer());
+    const outputVideoPath = \`\${user.id}/\${job.id}.mp4\`;
+
+    await supabaseAdmin.storage
+      .from('generated-videos')
+      .upload(outputVideoPath, videoBuffer, { contentType: 'video/mp4', upsert: true });
+
+    const { data: signedVideo } = await supabaseAdmin.storage
+      .from('generated-videos')
+      .createSignedUrl(outputVideoPath, 86400);
+
+    await supabaseAdmin
+      .from('profiles')
+      .update({ free_credits: profile.free_credits - 1 })
+      .eq('id', user.id);
+
+    await supabaseAdmin.from('credit_transactions').insert({
+      user_id: user.id,
+      amount: -1,
+      reason: 'Wan 2.2 Image-to-Video Generation',
+      generation_id: job.id,
+    });
+
+    await supabaseAdmin
+      .from('generations')
+      .update({
+        status: 'completed',
+        output_video_path: outputVideoPath,
+        output_video_url: signedVideo?.signedUrl,
+        completed_at: new Date().toISOString(),
+      })
+      .eq('id', job.id);
+
+    await supabaseAdmin.from('video_history').insert({
+      user_id: user.id,
+      generation_id: job.id,
+      title: prompt.trim().slice(0, 60),
+      video_storage_path: outputVideoPath,
+      thumbnail_storage_path: imagePath,
+      aspect_ratio: aspectRatio,
+      duration_seconds: Number(durationSeconds),
+    });
+
+    return res.status(200).json({
+      jobId: job.id,
+      status: 'completed',
+      videoUrl: signedVideo?.signedUrl,
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: err.message || 'Internal Server Error' });
+  }
+}
+`;
+
+const VERCEL_AND_HINDI_GUIDE = `# 📱 ₹0 BUDGET ANDROID MOBILE DEPLOYMENT GUIDE (VERCEL + SUPABASE + HUGGING FACE)
+
+You can deploy **Shivay AI Video Studio** completely from your **Android phone browser (Chrome)** with **₹0 cost** (no credit card required).
+
+---
+
+## STEP 1: Get a Free Wan 2.2 Image-to-Video Gradio Space URL (₹0)
+1. Open Chrome on your Android phone and go to **https://huggingface.co/spaces**.
+2. Search for **"Wan 2.2 Image to Video"** or **"Wan2.2-I2V"** running on ZeroGPU.
+3. Open a working Space, tap the **three dots (⋮) → Embed this Space** or inspect the direct iframe URL ending in **\`.hf.space\`** (example: \`https://wan-ai-wan-2-2-i2v-14b.hf.space\`).
+4. Verify it works by opening \`https://your-space-name.hf.space/gradio_api/info\` in Chrome—you should see JSON endpoint definitions.
+
+---
+
+## STEP 2: Create Free Supabase Database & Storage (₹0)
+1. Go to **https://supabase.com** on Android Chrome and sign in with GitHub.
+2. Create a **New Project** (Free Tier).
+3. Tap **SQL Editor** in the left menu, copy **Block 1 (Supabase SQL Schema)** from this app, and tap **Run**.
+4. Go to **Project Settings → API** and copy:
+   - \`Project URL\` (\`NEXT_PUBLIC_SUPABASE_URL\`)
+   - \`anon public\` key (\`NEXT_PUBLIC_SUPABASE_ANON_KEY\`)
+   - \`service_role\` secret key (\`SUPABASE_SERVICE_ROLE_KEY\`)
+
+---
+
+## STEP 3: Deploy to Vercel from Android (₹0)
+1. Upload your project files to a free **GitHub** repository (using GitHub mobile web or Termux).
+2. Go to **https://vercel.com** on Android Chrome and log in with GitHub.
+3. Tap **Add New → Project** and select your repository.
+4. Expand **Environment Variables** and add these exact keys:
+   - \`NEXT_PUBLIC_SUPABASE_URL\` = *(Your Supabase URL)*
+   - \`NEXT_PUBLIC_SUPABASE_ANON_KEY\` = *(Your Supabase Anon Key)*
+   - \`SUPABASE_SERVICE_ROLE_KEY\` = *(Your Supabase Service Role Key)*
+   - \`WAN22_GRADIO_SPACE_URL\` = *(Your \`.hf.space\` URL from Step 1)*
+   - \`HF_API_TOKEN\` = *(Optional free read token from huggingface.co/settings/tokens)*
+5. Tap **Deploy**. Once live, open your Vercel URL and click **"Test API Connection"** in the Studio!
+
+---
+
+# 🇮🇳 एंड्रॉइड मोबाइल से ₹0 में Vercel पर डिप्लॉय करने की गाइड (HINDI)
+
+1. **Hugging Face Space URL लें (₹0):** एंड्रॉइड क्रोम में \`huggingface.co/spaces\` खोलें, **Wan 2.2 Image-to-Video** Space खोजें और उसका डायरेक्ट \`.hf.space\` लिंक कॉपी करें।
+2. **Supabase सेटअप करें (₹0):** \`supabase.com\` पर मुफ्त प्रोजेक्ट बनाएं, **SQL Editor** में इस ऐप का SQL कोड रन करें, और अपनी API Keys कॉपी करें।
+3. **Vercel पर लाइव करें (₹0):** \`vercel.com\` पर अपना GitHub प्रोजेक्ट इम्पोर्ट करें, **Environment Variables** में \`WAN22_GRADIO_SPACE_URL\` और Supabase की Keys डालें, और **Deploy** दबाएं।
+4. **कनेक्शन जांचें:** ऐप खोलें और **"API कनेक्शन जांचें (Test API Connection)"** बटन दबाकर लाइव स्टेटस कन्फर्म करें।
+`;
+
+// ============================================================================
+// 3. TYPES & INTERFACES
+// ============================================================================
+interface UserProfile {
+  id: string;
+  email: string;
+  fullName: string;
+  role: 'user' | 'admin';
+  freeCredits: number;
+}
+
+interface GenerationJob {
+  id: string;
+  userId: string;
+  userEmail: string;
+  imagePreviewUrl: string;
+  imageName: string;
+  prompt: string;
+  negativePrompt?: string;
+  aspectRatio: '9:16' | '16:9' | '1:1';
+  durationSeconds: 3 | 5;
+  status: 'queued' | 'processing' | 'completed' | 'failed';
+  progressPercent: number;
+  videoUrl?: string;
+  errorCode?: string;
+  errorMessage?: string;
+  createdAt: string;
+}
+
+// ============================================================================
+// 4. MAIN APPLICATION COMPONENT
+// ============================================================================
+export default function App() {
+  // Language & Navigation State
+  const [lang, setLang] = useState<'en' | 'hi'>('en');
+  const t = TRANSLATIONS[lang];
+  const [activeTab, setActiveTab] = useState<'studio' | 'history' | 'admin' | 'setup'>('studio');
+
+  // Authentication & Users State
+  const [users, setUsers] = useState<UserProfile[]>([
+    {
+      id: 'usr-admin-01',
+      email: 'admin@shivay.ai',
+      fullName: 'Shivay Admin',
+      role: 'admin',
+      freeCredits: 50,
+    },
+    {
+      id: 'usr-creator-02',
+      email: 'aarav.creator@example.com',
+      fullName: 'Aarav Sharma',
+      role: 'user',
+      freeCredits: 5,
+    },
+  ]);
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
+  const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [authError, setAuthError] = useState<string | null>(null);
+
+  // Studio Form State
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [prompt, setPrompt] = useState('');
+  const [negativePrompt, setNegativePrompt] = useState(
+    'blurry, low quality, distorted face, watermark, static image'
+  );
+  const [aspectRatio, setAspectRatio] = useState<'9:16' | '16:9' | '1:1'>('9:16');
+  const [duration, setDuration] = useState<3 | 5>(5);
+  const [studioError, setStudioError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Provider Configuration, Live Connection Tester & Job Queue State
+  const [gradioSpaceUrl, setGradioSpaceUrl] = useState<string>('');
+  const [isTestingApi, setIsTestingApi] = useState(false);
+  const [apiTestResult, setApiTestResult] = useState<{
+    ok: boolean;
+    message: string;
+    endpoint?: string;
+  } | null>(null);
+  const [jobs, setJobs] = useState<GenerationJob[]>([]);
+
+  // Docs Copy State
+  const [copiedBlock, setCopiedBlock] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Keep currentUser synced with users list (for admin credit updates)
+  const activeProfile = users.find((u) => u.id === currentUser?.id) || null;
+
+  // ==========================================================================
+  // AUTH HANDLERS
+  // ==========================================================================
+  const handleAuthSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError(null);
+    const trimmedEmail = authEmail.trim().toLowerCase();
+    if (!trimmedEmail || !authPassword || authPassword.length < 6) {
+      setAuthError(
+        lang === 'en'
+          ? 'Please enter a valid email and a password (min 6 characters).'
+          : 'कृपया एक मान्य ईमेल और कम से कम 6 अक्षरों का पासवर्ड दर्ज करें।'
+      );
+      return;
+    }
+
+    if (authMode === 'login') {
+      const existing = users.find((u) => u.email === trimmedEmail);
+      if (!existing) {
+        setAuthError(
+          lang === 'en'
+            ? 'Account not found. Switch to Create Free Account or use Quick Login.'
+            : 'अकाउंट नहीं मिला। नया अकाउंट बनाएं या क्विक लॉगिन का उपयोग करें।'
+        );
+        return;
+      }
+      setCurrentUser(existing);
+    } else {
+      if (users.some((u) => u.email === trimmedEmail)) {
+        setAuthError(
+          lang === 'en' ? 'Email already registered.' : 'यह ईमेल पहले से पंजीकृत है।'
+        );
+        return;
+      }
+      const newUser: UserProfile = {
+        id: `usr-${Date.now()}`,
+        email: trimmedEmail,
+        fullName: trimmedEmail.split('@')[0],
+        role: 'user',
+        freeCredits: 5,
+      };
+      setUsers((prev) => [...prev, newUser]);
+      setCurrentUser(newUser);
+    }
+    setAuthEmail('');
+    setAuthPassword('');
+  };
+
+  const handleQuickLogin = (role: 'user' | 'admin') => {
+    const target = users.find((u) => u.role === role);
+    if (target) {
+      setCurrentUser(target);
+      setActiveTab('studio');
+    }
+  };
+
+  // ==========================================================================
+  // IMAGE UPLOAD & MIME/SIZE VALIDATION (JPG, PNG, WEBP <= 10MB)
+  // ==========================================================================
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setStudioError(null);
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+    const maxBytes = 10 * 1024 * 1024; // 10MB
+
+    if (!allowedTypes.includes(file.type) || file.size > maxBytes) {
+      setStudioError(t.fileValidationErr);
+      e.target.value = '';
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      setSelectedFile(file);
+      setImagePreview(reader.result as string);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleRemoveImage = () => {
+    setSelectedFile(null);
+    setImagePreview(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  // ==========================================================================
+  // LIVE API CONNECTION TESTER (CHECKS SERVER /api/health OR GRADIO SCHEMA)
+  // ==========================================================================
+  const handleTestApiConnection = async () => {
+    setIsTestingApi(true);
+    setApiTestResult(null);
+
+    try {
+      const targetUrl = gradioSpaceUrl.trim().replace(/\/$/, '');
+
+      // 1. If a Hugging Face Gradio Space URL is provided, test its live /gradio_api/info schema
+      if (targetUrl) {
+        if (!targetUrl.startsWith('https://')) {
+          setApiTestResult({
+            ok: false,
+            message:
+              lang === 'en'
+                ? 'URL must start with https:// (e.g., https://your-space.hf.space)'
+                : 'URL https:// से शुरू होना चाहिए।',
+          });
+          setIsTestingApi(false);
+          return;
+        }
+
+        const res = await fetch(`${targetUrl}/gradio_api/info`, {
+          method: 'GET',
+          signal: AbortSignal.timeout(9000),
+        });
+
+        if (!res.ok) {
+          throw new Error(`Space responded with HTTP ${res.status} (Sleeping or private).`);
+        }
+
+        const schema = await res.json();
+        const endpoints = Object.keys(schema?.named_endpoints || {});
+        if (endpoints.length === 0) {
+          throw new Error('Connected to Gradio Space, but no API endpoints found.');
+        }
+
+        setApiTestResult({
+          ok: true,
+          endpoint: endpoints[0],
+          message:
+            lang === 'en'
+              ? `Connected! Active Gradio endpoints: ${endpoints.join(', ')}`
+              : `सफल कनेक्शन! उपलब्ध एंडपॉइंट्स: ${endpoints.join(', ')}`,
+        });
+        setIsTestingApi(false);
+        return;
+      }
+
+      // 2. Otherwise check deployed Vercel backend route /api/health
+      const healthRes = await fetch('/api/health', { method: 'GET' });
+      if (healthRes.ok && healthRes.headers.get('content-type')?.includes('application/json')) {
+        const data = await healthRes.json();
+        setApiTestResult({
+          ok: Boolean(data.connected),
+          endpoint: data.endpoint,
+          message: data.message,
+        });
+      } else {
+        setApiTestResult({
+          ok: false,
+          message:
+            lang === 'en'
+              ? 'Server WAN22_GRADIO_SPACE_URL not set yet. Enter a live .hf.space URL above or configure Vercel Environment Variables.'
+              : 'सर्वर पर WAN22_GRADIO_SPACE_URL सेट नहीं है। ऊपर अपना .hf.space URL डालें या Vercel में सेट करें।',
+        });
+      }
+    } catch (err: any) {
+      setApiTestResult({
+        ok: false,
+        message: `${err.message || 'Connection failed'}`,
+      });
+    } finally {
+      setIsTestingApi(false);
+    }
+  };
+
+  // ==========================================================================
+  // REAL IMAGE-TO-VIDEO GENERATION (GRADIO UPLOAD + QUEUE + SSE STREAM)
+  // ==========================================================================
+  const handleGenerateVideo = async () => {
+    if (!activeProfile) return;
+    setStudioError(null);
+
+    if (!imagePreview || !selectedFile || prompt.trim().length < 2) {
+      setStudioError(t.promptRequired);
+      return;
+    }
+
+    if (activeProfile.freeCredits < 1) {
+      setStudioError(t.insufficientCredits);
+      return;
+    }
+
+    setIsSubmitting(true);
+    const jobId = `job-${Math.random().toString(36).substring(2, 9).toUpperCase()}`;
+
+    const newJob: GenerationJob = {
+      id: jobId,
+      userId: activeProfile.id,
+      userEmail: activeProfile.email,
+      imagePreviewUrl: imagePreview,
+      imageName: selectedFile.name,
+      prompt: prompt.trim(),
+      negativePrompt: negativePrompt.trim(),
+      aspectRatio,
+      durationSeconds: duration,
+      status: 'queued',
+      progressPercent: 15,
+      createdAt: new Date().toLocaleTimeString(),
+    };
+
+    setJobs((prev) => [newJob, ...prev]);
+
+    const cleanUrl = gradioSpaceUrl.trim().replace(/\/$/, '');
+
+    // If no direct Space URL is provided, attempt deployed backend /api/generate
+    if (!cleanUrl) {
+      try {
+        const backendRes = await fetch('/api/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            imagePath: `${activeProfile.id}/${selectedFile.name}`,
+            prompt: prompt.trim(),
+            negativePrompt: negativePrompt.trim(),
+            aspectRatio,
+            durationSeconds: duration,
+          }),
+        });
+
+        if (backendRes.ok && backendRes.headers.get('content-type')?.includes('application/json')) {
+          const data = await backendRes.json();
+          if (data.status === 'completed' && data.videoUrl) {
+            setJobs((prev) =>
+              prev.map((j) =>
+                j.id === jobId
+                  ? { ...j, status: 'completed', progressPercent: 100, videoUrl: data.videoUrl }
+                  : j
+              )
+            );
+            handleAdjustCredits(activeProfile.id, -1);
+            setIsSubmitting(false);
+            return;
+          }
+        }
+      } catch {
+        // Fall through to honest NOT_CONFIGURED state
+      }
+
+      setJobs((prev) =>
+        prev.map((j) =>
+          j.id === jobId
+            ? {
+                ...j,
+                status: 'failed',
+                progressPercent: 0,
+                errorCode: 'NOT_CONFIGURED',
+                errorMessage:
+                  lang === 'en'
+                    ? 'AI Engine Not Configured: Set WAN22_GRADIO_SPACE_URL in Vercel or paste a live Hugging Face Wan 2.2 Space URL above. Zero credits deducted.'
+                    : 'एआई इंजन कॉन्फ़िगर नहीं है: Vercel में WAN22_GRADIO_SPACE_URL सेट करें या ऊपर लाइव Hugging Face Space URL डालें। कोई क्रेडिट नहीं काटा गया।',
+              }
+            : j
+        )
+      );
+      setIsSubmitting(false);
+      return;
+    }
+
+    // Direct live execution against user-supplied Hugging Face Wan 2.2 Gradio Space
+    try {
+      setJobs((prev) =>
+        prev.map((j) => (j.id === jobId ? { ...j, status: 'processing', progressPercent: 35 } : j))
+      );
+
+      // 1. Discover actual Gradio endpoint
+      const infoRes = await fetch(`${cleanUrl}/gradio_api/info`, {
+        method: 'GET',
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!infoRes.ok) {
+        throw new Error(`Gradio Space unreachable (HTTP ${infoRes.status})`);
+      }
+      const schema = await infoRes.json();
+      const named = Object.keys(schema?.named_endpoints || {});
+      const preferred = ['/generate_video', '/image_to_video', '/i2v', '/predict', '/generate'];
+      const endpoint = preferred.find((ep) => named.includes(ep)) || named[0];
+
+      if (!endpoint) {
+        throw new Error('No callable inference endpoints exposed on this Gradio Space.');
+      }
+
+      // 2. Upload image file to Gradio /gradio_api/upload
+      setJobs((prev) => prev.map((j) => (j.id === jobId ? { ...j, progressPercent: 55 } : j)));
+      const formData = new FormData();
+      formData.append('files', selectedFile, selectedFile.name);
+
+      const uploadRes = await fetch(`${cleanUrl}/gradio_api/upload`, {
+        method: 'POST',
+        body: formData,
+        signal: AbortSignal.timeout(20000),
+      });
+      if (!uploadRes.ok) {
+        throw new Error(`Image upload to Gradio failed (HTTP ${uploadRes.status})`);
+      }
+      const uploadedPaths: string[] = await uploadRes.json();
+      const serverFilePath = uploadedPaths?.[0];
+      if (!serverFilePath) {
+        throw new Error('Gradio upload did not return a valid file path.');
+      }
+
+      // 3. Submit Wan 2.2 inference parameters to Gradio queue
+      setJobs((prev) => prev.map((j) => (j.id === jobId ? { ...j, progressPercent: 75 } : j)));
+      const resMap: Record<string, { w: number; h: number }> = {
+        '9:16': { w: 480, h: 832 },
+        '16:9': { w: 832, h: 480 },
+        '1:1': { w: 640, h: 640 },
+      };
+      const { w, h } = resMap[aspectRatio];
+      const numFrames = duration === 5 ? 81 : 49;
+
+      const callRes = await fetch(`${cleanUrl}/gradio_api/call${endpoint}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          data: [
+            { path: serverFilePath, meta: { _type: 'gradio.FileData' } },
+            prompt.trim(),
+            negativePrompt.trim(),
+            w,
+            h,
+            numFrames,
+          ],
+        }),
+        signal: AbortSignal.timeout(15000),
+      });
+
+      if (!callRes.ok) {
+        throw new Error(`Gradio queue rejected request (HTTP ${callRes.status})`);
+      }
+      const { event_id } = await callRes.json();
+      if (!event_id) {
+        throw new Error('Gradio Space did not return a queue event_id.');
+      }
+
+      // 4. Poll SSE stream for real MP4 video output
+      const streamRes = await fetch(`${cleanUrl}/gradio_api/call${endpoint}/${event_id}`, {
+        method: 'GET',
+        signal: AbortSignal.timeout(180000),
+      });
+      const rawText = await streamRes.text();
+      if (rawText.includes('event: error')) {
+        throw new Error('ZeroGPU quota busy or inference failed on Hugging Face Space.');
+      }
+
+      const completeMatch = rawText.match(/event: complete\ndata: (.*)/);
+      if (!completeMatch?.[1]) {
+        throw new Error('Gradio stream ended without a completed MP4 output.');
+      }
+
+      const parsedOutput = JSON.parse(completeMatch[1]);
+      const firstItem = parsedOutput?.[0];
+      const realVideoUrl =
+        typeof firstItem === 'string'
+          ? firstItem
+          : firstItem?.url ||
+            (firstItem?.path ? `${cleanUrl}/gradio_api/file=${firstItem.path}` : null);
+
+      if (!realVideoUrl) {
+        throw new Error('Gradio returned no valid MP4 URL.');
+      }
+
+      // 5. Success! Store real video URL & deduct 1 free credit
+      setJobs((prev) =>
+        prev.map((j) =>
+          j.id === jobId
+            ? { ...j, status: 'completed', progressPercent: 100, videoUrl: realVideoUrl }
+            : j
+        )
+      );
+      handleAdjustCredits(activeProfile.id, -1);
+    } catch (err: any) {
+      setJobs((prev) =>
+        prev.map((j) =>
+          j.id === jobId
+            ? {
+                ...j,
+                status: 'failed',
+                progressPercent: 0,
+                errorCode: 'PROVIDER_ERROR',
+                errorMessage: `${err.message} (No credits deducted)`,
+              }
+            : j
+        )
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // ==========================================================================
+  // DELETE RECORD & ADMIN CREDIT CONTROLS
+  // ==========================================================================
+  const handleDeleteJob = (jobId: string) => {
+    setJobs((prev) => prev.filter((j) => j.id !== jobId));
+  };
+
+  const handleAdjustCredits = (userId: string, delta: number) => {
+    setUsers((prev) =>
+      prev.map((u) =>
+        u.id === userId ? { ...u, freeCredits: Math.max(0, u.freeCredits + delta) } : u
+      )
+    );
+  };
+
+  const copyToClipboard = (key: string, text: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedBlock(key);
+    setTimeout(() => setCopiedBlock(null), 2000);
+  };
+
+  // ==========================================================================
+  // RENDER: HEADER BAR
+  // ==========================================================================
+  const renderNavbar = () => (
+    <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-[#060B19]/90 backdrop-blur-xl">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+        {/* Brand Logo */}
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 via-indigo-600 to-orange-500 shadow-lg shadow-blue-500/25">
+            <Video className="h-5 w-5 text-white" />
+          </div>
+          <div>
+            <h1 className="bg-gradient-to-r from-white via-blue-200 to-orange-400 bg-clip-text text-base font-extrabold tracking-tight text-transparent sm:text-lg">
+              {t.brand}
+            </h1>
+            <p className="text-[11px] font-medium text-slate-400">{t.tagline}</p>
+          </div>
+        </div>
+
+        {/* Right Controls: Language Switcher + Credits + Logout */}
+        <div className="flex items-center gap-2 sm:gap-3">
+          <button
+            onClick={() => setLang(lang === 'en' ? 'hi' : 'en')}
+            className="flex items-center gap-1.5 rounded-xl border border-slate-700/80 bg-slate-900/90 px-3 py-2 text-xs font-semibold text-slate-200 transition hover:border-blue-500/60 hover:text-white"
+            title="Switch Language / भाषा बदलें"
+          >
+            <Globe className="h-3.5 w-3.5 text-orange-400" />
+            <span>{lang === 'en' ? 'हिंदी' : 'English'}</span>
+          </button>
+
+          {activeProfile && (
+            <>
+              <div className="hidden items-center gap-1.5 rounded-xl border border-blue-500/30 bg-blue-950/40 px-3 py-2 text-xs font-bold text-blue-300 sm:flex">
+                <Zap className="h-3.5 w-3.5 text-orange-400" />
+                <span>
+                  {activeProfile.freeCredits} {t.freeCreditsBadge}
+                </span>
+              </div>
+
+              <button
+                onClick={() => {
+                  setCurrentUser(null);
+                  setActiveTab('studio');
+                }}
+                className="flex items-center gap-1.5 rounded-xl border border-red-500/30 bg-red-950/30 px-3 py-2 text-xs font-semibold text-red-300 transition hover:bg-red-900/40"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">{t.logout}</span>
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Navigation Tabs (When Logged In) */}
+      {activeProfile && (
+        <nav className="border-t border-slate-800/60 bg-[#080F24]/95 px-4">
+          <div className="mx-auto flex max-w-7xl gap-1 overflow-x-auto py-2">
+            <button
+              onClick={() => setActiveTab('studio')}
+              className={`flex items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+                activeTab === 'studio'
+                  ? 'bg-gradient-to-r from-blue-600 to-orange-500 text-white shadow-md shadow-blue-600/20'
+                  : 'text-slate-400 hover:bg-slate-800/60 hover:text-white'
+              }`}
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              {t.navStudio}
+            </button>
+
+            <button
+              onClick={() => setActiveTab('history')}
+              className={`flex items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+                activeTab === 'history'
+                  ? 'bg-gradient-to-r from-blue-600 to-orange-500 text-white shadow-md shadow-blue-600/20'
+                  : 'text-slate-400 hover:bg-slate-800/60 hover:text-white'
+              }`}
+            >
+              <Film className="h-3.5 w-3.5" />
+              {t.navHistory}
+              <span className="rounded-full bg-slate-950/60 px-1.5 py-0.5 text-[10px]">
+                {jobs.filter((j) => j.userId === activeProfile.id).length}
+              </span>
+            </button>
+
+            {activeProfile.role === 'admin' && (
+              <button
+                onClick={() => setActiveTab('admin')}
+                className={`flex items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+                  activeTab === 'admin'
+                    ? 'bg-gradient-to-r from-blue-600 to-orange-500 text-white shadow-md shadow-blue-600/20'
+                    : 'text-slate-400 hover:bg-slate-800/60 hover:text-white'
+                }`}
+              >
+                <Shield className="h-3.5 w-3.5" />
+                {t.navAdmin}
+              </button>
+            )}
+
+            <button
+              onClick={() => setActiveTab('setup')}
+              className={`flex items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+                activeTab === 'setup'
+                  ? 'bg-gradient-to-r from-blue-600 to-orange-500 text-white shadow-md shadow-blue-600/20'
+                  : 'text-slate-400 hover:bg-slate-800/60 hover:text-white'
+              }`}
+            >
+              <Database className="h-3.5 w-3.5" />
+              {t.navSetup}
+            </button>
+          </div>
+        </nav>
+      )}
+    </header>
+  );
+
+  // ==========================================================================
+  // RENDER: AUTHENTICATION SCREEN
+  // ==========================================================================
+  if (!activeProfile) {
+    return (
+      <div className="min-h-screen bg-[#050914] text-slate-100 selection:bg-orange-500 selection:text-white">
+        {renderNavbar()}
+
+        <main className="mx-auto flex max-w-6xl flex-col items-center justify-center px-4 py-10 lg:flex-row lg:gap-12 lg:py-16">
+          {/* Left Hero Pitch */}
+          <div className="mb-8 max-w-xl text-center lg:mb-0 lg:text-left">
+            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-orange-500/30 bg-orange-500/10 px-3.5 py-1.5 text-xs font-semibold text-orange-300">
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>Wan 2.2 Open-Source Image-to-Video Architecture</span>
+            </div>
+            <h2 className="text-3xl font-black leading-tight tracking-tight text-white sm:text-5xl">
+              {t.tagline.split(' ')[0]}{' '}
+              <span className="bg-gradient-to-r from-blue-400 via-cyan-300 to-orange-400 bg-clip-text text-transparent">
+                {t.tagline}
+              </span>
+            </h2>
+            <p className="mt-4 text-sm leading-relaxed text-slate-400 sm:text-base">
+              {lang === 'en'
+                ? 'Production-grade Image-to-Video SaaS built with React, TypeScript, Supabase PostgreSQL RLS, and modular Hugging Face Wan 2.2 Gradio Space integration. Zero hidden charges.'
+                : 'React, TypeScript, Supabase RLS और Hugging Face Wan 2.2 Gradio Space एडाप्टर के साथ निर्मित आधुनिक इमेज-टू-वीडियो SaaS प्लेटफ़ॉर्म।'}
+            </p>
+
+            {/* Quick Access Demo Buttons */}
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-center lg:justify-start">
+              <button
+                onClick={() => handleQuickLogin('user')}
+                className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-3 text-xs font-bold text-white shadow-lg shadow-blue-600/25 transition hover:brightness-110"
+              >
+                <User className="h-4 w-4" />
+                {t.demoUserBtn}
+              </button>
+              <button
+                onClick={() => handleQuickLogin('admin')}
+                className="flex items-center justify-center gap-2 rounded-xl border border-orange-500/40 bg-orange-500/10 px-5 py-3 text-xs font-bold text-orange-300 transition hover:bg-orange-500/20"
+              >
+                <Shield className="h-4 w-4" />
+                {t.demoAdminBtn}
+              </button>
+            </div>
+          </div>
+
+          {/* Right Auth Card */}
+          <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-[#0A1128]/90 p-6 shadow-2xl shadow-blue-950/40 sm:p-8">
+            <div className="mb-6 flex rounded-xl bg-slate-950 p-1">
+              <button
+                type="button"
+                onClick={() => setAuthMode('login')}
+                className={`flex-1 rounded-lg py-2 text-xs font-bold transition ${
+                  authMode === 'login'
+                    ? 'bg-gradient-to-r from-blue-600 to-orange-500 text-white'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                {t.signInBtn}
+              </button>
+              <button
+                type="button"
+                onClick={() => setAuthMode('signup')}
+                className={`flex-1 rounded-lg py-2 text-xs font-bold transition ${
+                  authMode === 'signup'
+                    ? 'bg-gradient-to-r from-blue-600 to-orange-500 text-white'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                {t.signUpBtn}
+              </button>
+            </div>
+
+            <h3 className="text-lg font-bold text-white">{t.loginTitle}</h3>
+            <p className="mt-1 text-xs text-slate-400">{t.loginSubtitle}</p>
+
+            <form onSubmit={handleAuthSubmit} className="mt-5 space-y-4">
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-300">
+                  {t.emailLabel}
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={authEmail}
+                  onChange={(e) => setAuthEmail(e.target.value)}
+                  placeholder="creator@shivay.ai"
+                  className="w-full rounded-xl border border-slate-700/80 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-300">
+                  {t.passwordLabel}
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={authPassword}
+                  onChange={(e) => setAuthPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full rounded-xl border border-slate-700/80 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none"
+                />
+              </div>
+
+              {authError && (
+                <div className="flex items-start gap-2 rounded-xl border border-red-500/40 bg-red-950/40 p-3 text-xs text-red-300">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+                  <span>{authError}</span>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                className="w-full rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-orange-500 py-3 text-sm font-bold text-white shadow-lg shadow-blue-600/25 transition hover:brightness-110"
+              >
+                {authMode === 'login' ? t.signInBtn : t.signUpBtn}
+              </button>
+            </form>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  // ==========================================================================
+  // RENDER: AUTHENTICATED APPLICATION WORKSPACE
+  // ==========================================================================
+  const userJobs = jobs.filter((j) => j.userId === activeProfile.id);
+  const latestCompletedJob = userJobs.find((j) => j.status === 'completed' && j.videoUrl);
+
+  return (
+    <div className="min-h-screen bg-[#050914] text-slate-100">
+      {renderNavbar()}
+
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:py-8">
+        {/* ====================================================================
+            TAB 1: IMAGE-TO-VIDEO STUDIO
+           ==================================================================== */}
+        {activeTab === 'studio' && (
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            {/* Left Column: Controls */}
+            <div className="space-y-5 lg:col-span-7">
+              {/* Mobile Credits Banner */}
+              <div className="flex items-center justify-between rounded-2xl border border-slate-800 bg-[#0A1128] p-4 sm:hidden">
+                <div className="flex items-center gap-2 text-xs font-semibold text-slate-300">
+                  <User className="h-4 w-4 text-blue-400" />
+                  <span>{activeProfile.email}</span>
+                </div>
+                <span className="rounded-lg bg-blue-500/20 px-2.5 py-1 text-xs font-bold text-blue-300">
+                  {activeProfile.freeCredits} {t.freeCreditsBadge}
+                </span>
+              </div>
+
+              {/* AI Engine Status & Live Gradio Space Connection Card */}
+              <div
+                className={`rounded-2xl border p-4 transition ${
+                  apiTestResult?.ok
+                    ? 'border-emerald-500/40 bg-emerald-950/20'
+                    : 'border-orange-500/40 bg-orange-950/20'
+                }`}
+              >
+                <div className="flex items-start gap-3">
+                  <Server
+                    className={`mt-0.5 h-5 w-5 shrink-0 ${
+                      apiTestResult?.ok ? 'text-emerald-400' : 'text-orange-400'
+                    }`}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-xs font-extrabold uppercase tracking-wider text-white">
+                        {apiTestResult?.ok ? t.providerReady : t.providerNotConfigured}
+                      </h3>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          apiTestResult?.ok
+                            ? 'bg-emerald-500/20 text-emerald-300'
+                            : 'bg-orange-500/20 text-orange-300'
+                        }`}
+                      >
+                        {apiTestResult?.ok ? 'LIVE WAN 2.2' : 'OFFLINE / NOT CONFIGURED'}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                      {t.providerNotConfiguredDesc}
+                    </p>
+
+                    {/* Live Gradio URL & API Connection Tester */}
+                    <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                      <input
+                        type="url"
+                        value={gradioSpaceUrl}
+                        onChange={(e) => setGradioSpaceUrl(e.target.value)}
+                        placeholder="https://wan-ai-wan-2-2-i2v-14b.hf.space"
+                        className="flex-1 rounded-xl border border-slate-700 bg-slate-950/90 px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        disabled={isTestingApi}
+                        onClick={handleTestApiConnection}
+                        className="flex items-center justify-center gap-1.5 rounded-xl bg-slate-800 px-3.5 py-2 text-xs font-bold text-blue-300 transition hover:bg-slate-700 disabled:opacity-50"
+                      >
+                        <RefreshCw className={`h-3.5 w-3.5 ${isTestingApi ? 'animate-spin' : ''}`} />
+                        <span>{isTestingApi ? t.testingApiBtn : t.testApiBtn}</span>
+                      </button>
+                    </div>
+
+                    {apiTestResult && (
+                      <div
+                        className={`mt-2.5 flex items-start gap-2 rounded-xl border p-2.5 text-xs ${
+                          apiTestResult.ok
+                            ? 'border-emerald-500/40 bg-emerald-950/30 text-emerald-300'
+                            : 'border-red-500/40 bg-red-950/30 text-red-300'
+                        }`}
+                      >
+                        {apiTestResult.ok ? (
+                          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+                        ) : (
+                          <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+                        )}
+                        <span>{apiTestResult.message}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Image Upload Dropzone / Preview */}
+              <div className="rounded-2xl border border-slate-800 bg-[#0A1128] p-5">
+                <div className="mb-3 flex items-center justify-between">
+                  <label className="flex items-center gap-2 text-sm font-bold text-white">
+                    <ImageIcon className="h-4 w-4 text-blue-400" />
+                    {t.uploadTitle}
+                  </label>
+                  {imagePreview && (
+                    <button
+                      type="button"
+                      onClick={handleRemoveImage}
+                      className="flex items-center gap-1 rounded-lg bg-red-500/15 px-2.5 py-1 text-xs font-semibold text-red-400 transition hover:bg-red-500/25"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      {t.removeImage}
+                    </button>
+                  )}
+                </div>
+
+                {!imagePreview ? (
+                  <div
+                    onClick={() => fileInputRef.current?.click()}
+                    className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-700 bg-slate-950/60 px-4 py-10 text-center transition hover:border-blue-500 hover:bg-slate-900/60"
+                  >
+                    <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-blue-500/10 text-blue-400">
+                      <Upload className="h-6 w-6" />
+                    </div>
+                    <p className="text-sm font-semibold text-slate-200">{t.uploadTitle}</p>
+                    <p className="mt-1 text-xs text-slate-400">{t.uploadDesc}</p>
+                  </div>
+                ) : (
+                  <div className="relative overflow-hidden rounded-xl border border-slate-700 bg-slate-950">
+                    <img
+                      src={imagePreview}
+                      alt="Uploaded source"
+                      className="mx-auto max-h-72 w-auto object-contain"
+                    />
+                    <div className="border-t border-slate-800 bg-slate-900/90 px-3 py-2 text-xs text-slate-400">
+                      {selectedFile?.name} ({((selectedFile?.size || 0) / 1024 / 1024).toFixed(2)} MB)
+                    </div>
+                  </div>
+                )}
+
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handleFileChange}
+                  className="hidden"
+                />
+              </div>
+
+              {/* AI Motion Prompt + Aspect Ratio + Duration */}
+              <div className="space-y-4 rounded-2xl border border-slate-800 bg-[#0A1128] p-5">
+                <div>
+                  <label className="mb-2 block text-sm font-bold text-white">
+                    {t.promptLabel}
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={prompt}
+                    onChange={(e) => setPrompt(e.target.value)}
+                    placeholder={t.promptPlaceholder}
+                    className="w-full rounded-xl border border-slate-700 bg-slate-950 p-3.5 text-sm text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-bold text-slate-300">
+                    {t.negativePromptLabel}
+                  </label>
+                  <input
+                    type="text"
+                    value={negativePrompt}
+                    onChange={(e) => setNegativePrompt(e.target.value)}
+                    placeholder={t.negativePromptPlaceholder}
+                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-xs text-slate-200 placeholder-slate-500 focus:border-blue-500 focus:outline-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  {/* Aspect Ratio */}
+                  <div>
+                    <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-400">
+                      {t.aspectRatioLabel}
+                    </label>
+                    <div className="grid grid-cols-3 gap-2">
+                      {(['9:16', '16:9', '1:1'] as const).map((ratio) => (
+                        <button
+                          key={ratio}
+                          type="button"
+                          onClick={() => setAspectRatio(ratio)}
+            {/* Right Column: Studio Preview Player + Live Job Queue */}
+            <div className="space-y-5 lg:col-span-5">
+              {/* Studio Preview & Player Card (Strictly Real Wan 2.2 Output Only) */}
+              <div className="rounded-2xl border border-slate-800 bg-[#0A1128] p-5">
+                <div className="mb-3 flex items-center justify-between">
+                  <h3 className="flex items-center gap-2 text-sm font-bold text-white">
+                    <Play className="h-4 w-4 text-blue-400" />
+                    <span>Studio Preview & Player</span>
+                  </h3>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                      latestCompletedJob
+                        ? 'border border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                        : 'border border-slate-700 bg-slate-900 text-slate-400'
+                    }`}
+                  >
+                    {latestCompletedJob ? 'Real MP4 Ready' : 'Awaiting Wan 2.2 Output'}
+                  </span>
+                </div>
+
+                {latestCompletedJob?.videoUrl ? (
+                  <div className="overflow-hidden rounded-xl border border-slate-800 bg-black">
+                    <video
+                      key={latestCompletedJob.videoUrl}
+                      src={latestCompletedJob.videoUrl}
+                      controls
+                      playsInline
+                      loop
+                      className="max-h-64 w-full object-contain"
+                    />
+                    <div className="flex items-center justify-between border-t border-slate-800 bg-slate-900/90 px-3 py-2">
+                      <span className="truncate text-[11px] text-slate-300">
+                        {latestCompletedJob.prompt}
+                      </span>
+                      <a
+                        href={latestCompletedJob.videoUrl}
+                        download={`shivay-ai-${latestCompletedJob.id}.mp4`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="ml-2 flex shrink-0 items-center gap-1 rounded-lg bg-gradient-to-r from-blue-600 to-orange-500 px-3 py-1.5 text-[11px] font-bold text-white"
+                      >
+                        <Download className="h-3 w-3" />
+                        {t.downloadMp4}
+                      </a>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-800 bg-slate-950/70 px-4 py-8 text-center">
+                    <div className="mb-2.5 flex h-11 w-11 items-center justify-center rounded-full bg-slate-900 text-slate-500">
+                      <Video className="h-5 w-5" />
+                    </div>
+                    <p className="text-xs font-semibold text-slate-300">
+                      {lang === 'en'
+                        ? 'No fake or backup streams will ever play here.'
+                        : 'यहाँ कभी भी कोई नकली या बैकअप वीडियो नहीं चलाया जाएगा।'}
+                    </p>
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      {lang === 'en'
+                        ? 'Connect a live Wan 2.2 Gradio Space above and generate to preview real MP4 motion.'
+                        : 'असली MP4 वीडियो देखने के लिए ऊपर लाइव Wan 2.2 Gradio Space जोड़ें।'}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* Live Job Queue & Telemetry */}
+              <div className="rounded-2xl border border-slate-800 bg-[#0A1128] p-5">
+                <div className="mb-4 flex items-center justify-between">
+                  <h3 className="flex items-center gap-2 text-sm font-bold text-white">
+                    <Activity className="h-4 w-4 text-orange-400" />
+                    {t.jobQueueStatus}
+                  </h3>
+                  <span className="rounded-full bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-slate-400">
+                    Wan 2.2 Queue
+                  </span>
+                </div>
+
+                {userJobs.length === 0 ? (
+                  <div className="rounded-xl border border-slate-800/80 bg-slate-950/60 p-8 text-center">
+                    <Film className="mx-auto mb-2 h-8 w-8 text-slate-600" />
+                    <p className="text-xs leading-relaxed text-slate-400">{t.noVideos}</p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {userJobs.map((job) => (
+                      <div
+                        key={job.id}
+                        className="rounded-xl border border-slate-800 bg-slate-950/90 p-3.5"
+                      >
+                        <div className="flex items-start gap-3">
+                          <img
+                            src={job.imagePreviewUrl}
+                            alt="Source thumb"
+                            className="h-14 w-14 rounded-lg border border-slate-800 object-cover"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-mono text-[11px] text-slate-400">{job.id}</span>
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                  job.status === 'completed'
+                                    ? 'bg-emerald-500/15 text-emerald-400'
+                                    : job.status === 'failed'
+                                    ? 'bg-red-500/15 text-red-400'
+                                    : 'bg-blue-500/15 text-blue-300'
+                                }`}
+                              >
+                                {job.status === 'failed' && <XCircle className="h-3 w-3" />}
+                                {(job.status === 'queued' || job.status === 'processing') && (
+                                  <Clock className="h-3 w-3 animate-spin" />
+                                )}
+                                {job.status === 'failed'
+                                  ? t.statusFailed
+                                  : job.status === 'processing'
+                                  ? t.statusProcessing
+                                  : t.statusQueued}
+                              </span>
+                            </div>
+
+                            <p className="mt-1 truncate text-xs font-medium text-slate-200">
+                              {job.prompt}
+                            </p>
+                            <p className="mt-0.5 text-[11px] text-slate-500">
+                              {job.aspectRatio} • {job.durationSeconds}s • {job.createdAt}
+                            </p>
+                          </div>
+                        </div>
+
+                        {(job.status === 'queued' || job.status === 'processing') && (
+                          <div className="mt-2.5">
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                              <div
+                                className="h-full bg-gradient-to-r from-blue-500 to-orange-500 transition-all duration-500"
+                                style={{ width: `${job.progressPercent}%` }}
+                              />
+                            </div>
+                          </div>
+                        )}
+
+                        {job.status === 'completed' && job.videoUrl && (
+                          <div className="mt-3 overflow-hidden rounded-lg border border-emerald-500/30 bg-black">
+                            <video
+                              src={job.videoUrl}
+                              controls
+                              playsInline
+                              loop
+                              className="max-h-56 w-full object-contain"
+                            />
+                            <div className="flex items-center justify-between bg-slate-900 px-3 py-2">
+                              <span className="text-[11px] font-semibold text-emerald-400">
+                                Real MP4 Output Ready
+                              </span>
+                              <a
+                                href={job.videoUrl}
+                                download={`shivay-ai-${job.id}.mp4`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="flex items-center gap-1 rounded-md bg-blue-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-blue-500"
+                              >
+                                <Download className="h-3 w-3" />
+                                {t.downloadMp4}
+                              </a>
+                            </div>
+                          </div>
+                        )}
+
+                        {job.errorMessage && (
+                          <div className="mt-2.5 rounded-lg border border-red-500/30 bg-red-950/30 p-2.5 text-[11px] text-red-300">
+                            <span className="font-bold">[{job.errorCode}]</span> {job.errorMessage}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ====================================================================
+            TAB 2: MY VIDEOS & ASSET LIBRARY
+           ==================================================================== */}
+        {activeTab === 'history' && (
+          <div className="rounded-2xl border border-slate-800 bg-[#0A1128] p-6">
+            <h2 className="mb-4 text-lg font-bold text-white">{t.myVideosTitle}</h2>
+            {userJobs.length === 0 ? (
+              <p className="py-12 text-center text-sm text-slate-400">{t.noVideos}</p>
+            ) : (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {userJobs.map((job) => (
+                  <div
+                    key={job.id}
+                    className="flex flex-col justify-between rounded-xl border border-slate-800 bg-slate-950 p-4"
+                  >
+                    <div>
+                      <div className="relative mb-3 overflow-hidden rounded-lg border border-slate-800 bg-black">
+                        {job.status === 'completed' && job.videoUrl ? (
+                          <video
+                            src={job.videoUrl}
+                            controls
+                            playsInline
+                            className="h-44 w-full object-cover"
+                          />
+                        ) : (
+                          <img
+                            src={job.imagePreviewUrl}
+                            alt={job.imageName}
+                            className="h-44 w-full object-cover opacity-80"
+                          />
+                        )}
+                        <span className="absolute right-2 top-2 rounded-md bg-slate-950/90 px-2 py-1 text-[10px] font-bold text-orange-300">
+                          {job.aspectRatio} • {job.durationSeconds}s
+                        </span>
+                      </div>
+                      <p className="line-clamp-2 text-xs font-semibold text-white">{job.prompt}</p>
+                      <p className="mt-1 text-[11px] text-slate-400">
+                        Status: <span className="uppercase">{job.status}</span>
+                      </p>
+                      {job.errorMessage && (
+                        <p className="mt-2 text-[11px] text-red-400">{job.errorMessage}</p>
+                      )}
+                    </div>
+
+                    <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-800 pt-3">
+                      {job.status === 'completed' && job.videoUrl ? (
+                        <a
+                          href={job.videoUrl}
+                          download={`shivay-ai-${job.id}.mp4`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-blue-600 py-2 text-xs font-semibold text-white transition hover:bg-blue-500"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          {t.downloadMp4}
+                        </a>
+                      ) : (
+                        <button
+                          disabled
+                          className="flex flex-1 cursor-not-allowed items-center justify-center gap-1.5 rounded-lg bg-slate-800/60 py-2 text-xs font-semibold text-slate-500"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          {t.downloadMp4}
+                        </button>
+                      )}
+                      <button
+                        onClick={() => handleDeleteJob(job.id)}
+                        className="rounded-lg bg-red-500/15 p-2 text-red-400 transition hover:bg-red-500/25"
+                        title={t.deleteAsset}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ====================================================================
+            TAB 3: ADMIN PANEL (ROLE-BASED AUTHORIZATION)
+           ==================================================================== */}
+        {activeTab === 'admin' && activeProfile.role === 'admin' && (
+          <div className="space-y-6">
+            <h2 className="text-xl font-extrabold text-white">{t.adminDashboard}</h2>
+
+            {/* KPI Cards */}
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              <div className="rounded-2xl border border-slate-800 bg-[#0A1128] p-4">
+                <p className="text-xs text-slate-400">{t.totalUsers}</p>
+                <p className="mt-1 text-2xl font-black text-white">{users.length}</p>
+              </div>
+              <div className="rounded-2xl border border-slate-800 bg-[#0A1128] p-4">
+                <p className="text-xs text-slate-400">{t.totalGenerations}</p>
+                <p className="mt-1 text-2xl font-black text-blue-400">{jobs.length}</p>
+              </div>
+              <div className="rounded-2xl border border-slate-800 bg-[#0A1128] p-4">
+                <p className="text-xs text-slate-400">{t.successJobs}</p>
+                <p className="mt-1 text-2xl font-black text-emerald-400">
+                  {jobs.filter((j) => j.status === 'completed').length}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-slate-800 bg-[#0A1128] p-4">
+                <p className="text-xs text-slate-400">{t.failedJobs}</p>
+                <p className="mt-1 text-2xl font-black text-orange-400">
+                  {jobs.filter((j) => j.status === 'failed').length}
+                </p>
+              </div>
+            </div>
+
+            {/* Manage Users & Free Credits */}
+            <div className="rounded-2xl border border-slate-800 bg-[#0A1128] p-5">
+              <h3 className="mb-4 flex items-center gap-2 text-sm font-bold text-white">
+                <Users className="h-4 w-4 text-blue-400" />
+                {t.manageUsers}
+              </h3>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-slate-800 text-slate-400">
+                    <tr>
+                      <th className="pb-3">Email</th>
+                      <th className="pb-3">Role</th>
+                      <th className="pb-3">Free Credits</th>
+                      <th className="pb-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/60">
+                    {users.map((u) => (
+                      <tr key={u.id}>
+                        <td className="py-3 font-medium text-white">{u.email}</td>
+                        <td className="py-3">
+                          <span
+                            className={`rounded-md px-2 py-0.5 text-[10px] font-bold uppercase ${
+                              u.role === 'admin'
+                                ? 'bg-orange-500/20 text-orange-300'
+                                : 'bg-blue-500/20 text-blue-300'
+                            }`}
+                          >
+                            {u.role}
+                          </span>
+                        </td>
+                        <td className="py-3 font-bold text-emerald-400">{u.freeCredits}</td>
+                        <td className="py-3 text-right">
+                          <div className="inline-flex gap-2">
+                            <button
+                              onClick={() => handleAdjustCredits(u.id, 5)}
+                              className="rounded-lg bg-emerald-500/15 px-2.5 py-1 font-semibold text-emerald-300 hover:bg-emerald-500/25"
+                            >
+                              {t.addCredits}
+                            </button>
+                            <button
+                              onClick={() => handleAdjustCredits(u.id, -1)}
+                              className="rounded-lg bg-red-500/15 px-2.5 py-1 font-semibold text-red-300 hover:bg-red-500/25"
+                            >
+                              {t.deductCredits}
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ====================================================================
+            TAB 4: COMPLETE SQL SCHEMA, ENV, ADAPTER & VERCEL/HINDI DOCS
+           ==================================================================== */}
+        {activeTab === 'setup' && (
+          <div className="space-y-6">
+            {[
+              {
+                key: 'sql',
+                title: '1. Supabase PostgreSQL Schema & Row Level Security (supabase/schema.sql)',
+                code: SUPABASE_SQL_SCHEMA,
+              },
+              {
+                key: 'env',
+                title: '2. Environment Variables Template (.env.example)',
+                code: ENV_EXAMPLE_FILE,
+              },
+              {
+                key: 'adapter',
+                title: '3. Modular Wan 2.2 Gradio Space Provider Adapter (server/providers/wan22GradioAdapter.ts)',
+                code: BACKEND_ADAPTER_CODE,
+              },
+              {
+                key: 'api',
+                title: '4. Secure Vercel Node.js Backend Route (api/generate.ts)',
+                code: NODE_API_ROUTE_CODE,
+              },
+              {
+                key: 'guide',
+                title: '5. Vercel Deployment Instructions & Hindi Setup Guide (README.md)',
+                code: VERCEL_AND_HINDI_GUIDE,
+              },
+            ].map((block) => (
+              <div
+                key={block.key}
+                className="overflow-hidden rounded-2xl border border-slate-800 bg-[#0A1128]"
+              >
+                <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900/80 px-4 py-3">
+                  <span className="text-xs font-bold text-blue-300">{block.title}</span>
+                  <button
+                    onClick={() => copyToClipboard(block.key, block.code)}
+                    className="flex items-center gap-1.5 rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-slate-700"
+                  >
+                    {copiedBlock === block.key ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-emerald-400" />
+                        <span className="text-emerald-400">{t.copied}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" />
+                        <span>{t.copyCode}</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+                <pre className="max-h-96 overflow-auto p-4 font-mono text-xs leading-relaxed text-slate-300">
+                  {block.code}
+                </pre>
+              </div>
+            ))}
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
+```
